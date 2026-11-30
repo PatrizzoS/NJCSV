@@ -2,25 +2,35 @@
 
 A separate, Vercel-ready site for exploring New Jersey Division of Family Development programs. It uses actual statewide CPS report values, with a source PDF, table, and page attached to each observation. It is an independent analysis, not an official state website.
 
-## Included
+## The page
 
-- **Program trends:** SNAP households, TANF families, General Assistance cases/recipients, TANF Emergency Assistance families, and GA Emergency Assistance cases. Each has 211 monthly observations, December 2008–June 2026.
-- **Child Support:** 70 quarterly collection totals, Q1 2009–Q2 2026. Dollars are nominal. Actual quarter ends are extracted from the table, not inferred from the report month.
-- **Comparison:** indexed participation trends, actual caseload lines with optional separate vertical scales, adult/child composition, and monthly TANF EA, GA EA and blended administrative ratios.
-- **County breakdowns:** all 21 counties, ranked counts, county histories, shares, annual changes, and CSV export. There are 66 published report-month snapshots per program, March 2010–June 2026. Child Support county data measures cases with orders, separately from statewide collection dollars.
-- **Distinct comparison lines:** TANF uses orange solid lines; GA Emergency Assistance uses charcoal dotted lines. The legend shows each program's actual color and line style.
-- **Light and dark modes:** a theme toggle saves your preference on this device; your system preference is used initially. Chart colors adapt to maintain visible distinctions.
-- **Selectable change date:** the change statistic defaults to the same reporting month two years before the latest observation. Pick any published date; quarterly Child Support uses quarter ends.
-- **Current caseload comparison:** actual monthly program counts with their original household/family/case units, plus quarterly Child Support case snapshots. A separate-scale option keeps smaller programs visible.
-- **Census household context:** official 2020–2024 ACS household estimates, margins of error, approximate SNAP household percentages, and other program units per 100 households. Opening County breakdowns defaults to New Jersey state total; the dropdown offers all 21 counties for drill-down. Both ranking charts include a pinned state-total row. Intentional county links from model charts still open that county. The state total uses the published state household estimate and median income; county selections include their share of all NJ households. Rankings and exports include this context.
-- **Machine learning:** regularized autoregression, a six-month outlook for each monthly series, time-based backtesting against a seasonal naive baseline, empirical error bands, and rolling residual anomaly flags.
-- **Readable ML insights:** a step-by-step explanation of supervised forecasting, learned model weights, projected changes, and average past prediction errors. The main ML page omits the baseline comparison; the full validation remains in the data and methods.
-- **Census-informed outlook:** pooled county ridge growth forecasts use household counts, income and household size with caseload history. A forecast treemap and actual year-over-year change calendar replace the former poverty scatter plot.
-- **Statistical planning signals:** a configurable change threshold yields increase, decrease or mixed-scenario review categories, with eight historical-error scenarios and downloadable JSON evidence. Forecasts come from ridge regression; the categories follow an explicit review rule.
-- **Definitions:** dashed-underlined technical terms open keyboard, pointer and touch definitions. Program acronyms are defined in component footers; links and controls never open definitions. DFD, PDF and CSV do not have tooltips, and NJCSV is defined only in the page footer. The July 2013 reporting-source note quotes DFD’s exact wording and links its PDF. Dynamic counts, formulas and source footnotes accompany the charts.
-- **Household squares and county hover:** the 100-square grid shows SNAP households relative to the selected county or state's ACS household estimate, using the selected report month even when another program is selected. Partial squares preserve the fractional percentage. Redundant state shares of itself are omitted. County names, values, and full bar rows expose the same data tooltip; keyboard focus also shows the values.
-- **Anomaly section:** unusual monthly changes have their own collapsed section directly above the monthly model diagnostics.
-- **Provenance:** report library, download of selected series as CSV, complete JSON dataset, source hashes, quality notes, and downloadable model/backtest results.
+One scrolling page with seven chapters, linked from the header (old `#trends`, `#compare` and `#models` links redirect to the nearest chapter):
+
+1. **The big picture** (`#big-picture`): SNAP against WFNJ/TANF, each indexed to 100 at its first month, with a Both / SNAP / WFNJ/TANF highlight, and a strip of latest figures for the five monthly programs plus Child Support.
+2. **SNAP** (`#snap`): monthly households since December 2008, with the peak and the low since 2015 labelled.
+3. **Cash assistance** (`#cash`): WFNJ/TANF, General Assistance and the two Emergency Assistance series as aligned rows with a shared crosshair (arrow keys move it).
+4. **Counties** (`#counties`): a 21-county tile map coloured by change from a year earlier, with a quarter slider and Play/Pause (hidden under reduced motion).
+5. **What's next** (`#forecast`): the model's six-month forecast for any monthly program, its empirical 80% error band, the typical miss at 1, 3 and 6 months, and a collapsed "How the forecast works".
+6. **Explore the data** (`#explore`): any program over a chosen range with an optional, labelled 12-month average, the observations table and a CSV download; and a county table for any program and snapshot (Child Support as cases with orders) with its own CSV.
+7. **Sources** (`#sources`): a methods summary, the editorial notes with their sources, the published quality notes, and the report library grouped by year.
+
+Every chart has a "Show the numbers" table with a source link for each value. Light and dark themes follow the system setting and can be toggled. Lines draw in when their chapter scrolls into view; under `prefers-reduced-motion` everything shows its final state at once.
+
+## Accuracy rules
+
+These are real NJ Division of Family Development statistics, so accuracy comes before anything visual.
+
+- **`public/facts.js`** is a pure module (no DOM). `buildFacts(data)` computes every number, date and claim the page shows from the JSON in `public/data/`: headlines, figures, county counts, forecast summaries, methods text.
+- **`factText(facts, id)`** is the only way text that states a fact reaches the page. Ids look like `headline.snap`, `obs.snap.2026-06`, `county.ga.2022-12.Atlantic.change` or `forecast.snap.backtest`; an unknown id throws.
+- **`data-fact`**: `setFact(el, facts, id)` (`public/set-fact.js`) sets the text and tags the element with its id. HTML holds only structure, headings that state no fact, and controls. Axis tick labels and the slider's month label are scale labels and are exempt.
+- **Charts plot observations directly**, with straight segments. The only derived series are the chapter-1 index (first month = 100) and the labelled 12-month average in Explore. The forecast band is taken from `models.json` as published.
+- **Missing comparisons read "n/a"**, never `NaN%` or `Infinity%` (for example GA Atlantic, December 2022, whose year-earlier value is a published zero).
+- **`tests/facts.test.mjs`** pins headline strings and recomputes them after truncating the data, so a refresh cannot leave a stale claim.
+- **`qa/facts-check.mjs`** (untracked, see below) opens the built page and checks every `[data-fact]` element against `factText`, including after moving the county slider and switching the forecast program.
+
+**Editorial annotations** are the one exception to "everything from the data": `public/annotations.js` holds the July 2013 reporting-source change and the March 2020 COVID-19 emergency, each with its date, label and public source link. A test checks that their dates fall inside the series.
+
+**Removed from the page** (the data and model outputs are unchanged and still in `public/data/`): the separate Comparison view (separate scales, adult/child composition, EA ratios), the household squares, learned model weights, statistical planning signals, the county outlook treemap, the year-over-year heatmap and the anomaly list.
 
 ## Run and build
 
@@ -37,6 +47,18 @@ npm test
 npm run build
 npm run preview
 ```
+
+To check every tagged fact on the built page, install Playwright outside the repo (it is not a project dependency), then run the check:
+
+```sh
+# once, in a scratch folder outside the repo
+npm i --no-save playwright && npx playwright install chromium
+# from the repo
+npm run build
+PLAYWRIGHT_DIR=/path/to/scratch node qa/facts-check.mjs
+```
+
+It prints `facts-check: N tagged facts matched, 0 mismatches` or exits 1 with each mismatch. `qa/` is gitignored, so keep a copy of the script if you clone fresh.
 
 The production build is `dist/`. Normal builds use the checked-in data snapshot; they do not download reports or train models.
 
@@ -95,7 +117,7 @@ Source downloads are cached in ignored `sources/`. Refresh redownloads PDFs to c
 
 `scripts/model.py` implements ridge regression in NumPy. Features are log-count lags at 1, 2, 3, 6, and 12 months, trailing 3- and 12-month means, and annual sine/cosine features. Each fit uses at most 84 recent training targets. Standardization uses training data only; the intercept is not penalized, and regularization strength is fixed at 1. Forecasts are recursively generated for six months.
 
-Validation uses 18 rolling forecast origins, with six fully observed future months at every origin. Each model is fitted using only observations before the origin, and is compared to a seasonal naive prediction (the same month one year earlier). The site reports mean absolute error by horizon and overall, and mean absolute percentage error from the 108 rounded predictions. It does not use random splits or tune parameters against its reported test results. Four of five monthly models outperform the baseline in this snapshot; TANF Emergency Assistance does not. Full comparisons remain in the downloadable data; the main ML page shows the model's past error directly, without baseline bars or jargon.
+Validation uses 18 rolling forecast origins, with six fully observed future months at every origin. Each model is fitted using only observations before the origin, and is compared to a seasonal naive prediction (the same month one year earlier). The site reports mean absolute error by horizon and overall, and mean absolute percentage error from the 108 rounded predictions. It does not use random splits or tune parameters against its reported test results. Four of five monthly models outperform the baseline in this snapshot; TANF Emergency Assistance does not. The forecast chapter shows the typical miss at 1, 3 and 6 months and, under "How the forecast works", the overall miss against the baseline.
 
 The displayed empirical 80% band uses the 10th and 90th percentiles of historical log forecast errors for each horizon, expanded if necessary to include the central forecast and bounded at zero. Eighteen overlapping origins are a small dependent sample: this is an exploratory error range, not a calibrated guarantee of future coverage.
 
@@ -103,20 +125,27 @@ Anomaly scores compare one-step log prediction residuals with the median and sca
 
 Backtests use the reconciled historical series available now, rather than real-time archived vintages. No policy, economic, population, or labor-market features enter the statewide monthly model. Census demographics enter only the separate county model. Forecasts are exploratory and are not official projections, eligibility recommendations, or budget estimates. Monthly models do not include Child Support's quarterly dollar series. Counts overlap across programs and must not be added to estimate unique people.
 
-The learned weight chart displays coefficients for standardized inputs predicting log counts, not causal feature importance. Monthly fit diagnostics are smaller and placed at the bottom of the ML page. Historical k-means group data is retained in the downloadable Census snapshot but is not used in the dashboard or forecasts.
+Learned weights (coefficients for standardized inputs predicting log counts, not causal feature importance), anomaly flags and fit diagnostics stay in `models.json` but are not shown on the page. Historical k-means group data is retained in the Census snapshot but is not used in the page or forecasts.
 
 `scripts/county_model.py` fits a separate pooled quarterly ridge growth model across all 21 counties. Nine features include last-quarter growth, year-over-year growth, recent average growth, two seasonal terms, counts relative to households, log household count, relative log median income, and average household size. Poverty is not a predictor. At most 16 quarterly origins per county train each fit; standardization uses training data only and ridge strength is 10. Two-quarter predictions (September and December 2026) are recursive. County totals are independent of the statewide monthly forecasts.
 
 `census-history.json` supplies official 2015–2019 ACS county estimates. It is used from March 2021, after the release, until December 2025. The 2020–2024 release enters from March 2026, after its January 2026 publication. Future releases are excluded from earlier origins. Updated source extracts are not exact archived real-time vintages. `census-state.json` includes the official NJ household total (3,507,701), its margin of error, and state median income. The household total matches the sum of all 21 county estimates; medians are never averaged into a state median.
 
-Eight rolling origins × two-quarter horizons × 21 counties test each county model. The same model without the four Census inputs provides a direct test of whether demographics help. In this snapshot they reduce SNAP county mean absolute error by 6.4%, but increase error for TANF (1.7%), GA (25.1%), TANF EA (12.0%) and GA EA (5.3%). These findings remain visible for the selected program. Added inputs do not guarantee better forecasts.
+Eight rolling origins × two-quarter horizons × 21 counties test each county model. The same model without the four Census inputs provides a direct test of whether demographics help. In this snapshot they reduce SNAP county mean absolute error by 6.4%, but increase error for TANF (1.7%), GA (25.1%), TANF EA (12.0%) and GA EA (5.3%). These findings are in `county-models.json`; the county model is not shown on the page. Added inputs do not guarantee better forecasts.
 
 Each county’s eight historical log forecast errors are applied to its new prediction, with scenarios paired by validation origin across counties. The 10th–90th percentile range is expanded to contain the point forecast. The planning rule flags an increase or decrease when at least six of eight scenarios exceed the selected change threshold; a zero observed count receives insufficient-reference status. Frequencies are not calibrated probabilities and the scenarios are dependent. They support review of service capacity, not eligibility, causal policy claims or estimates of unmet need. The downloadable evidence records model inputs, as-of dates, threshold, rule, counts and source paths. The pipeline runs locally and is reproducible from the published inputs.
 
 ## Project structure
 
 ```text
-public/                Deployable HTML, styles, app code, favicon
+public/                Deployable HTML, styles, favicon
+  main.js              Loads data, builds facts, renders each chapter
+  facts.js             Every number, date and claim (pure; tested)
+  set-fact.js          setFact(): text + data-fact tag
+  annotations.js       The two editorial annotations, with sources
+  motion.js            Scroll-triggered draw-in, reduced-motion aware
+  charts/              line, rows (cash) and tiles (counties) charts
+  sections/            One module per chapter: render(root, facts, data), redraw()
   data/programs.json   Source-linked actual observations and quality notes
   data/counties.json   All 21 counties across published report snapshots
   data/census.json     Official ACS estimates, margins of error and learned groups
@@ -126,7 +155,8 @@ public/                Deployable HTML, styles, app code, favicon
   data/census-history.json Earlier ACS county vintage for as-of validation
   vendor/d3.min.js     Pinned chart library, served locally
 scripts/               Static build/server and reproducible Python pipeline
-tests/                 Data integrity, model-output, and temporal-feature tests
+tests/                 Facts, formatting, chart helpers, data integrity, model-output and temporal-feature tests
+qa/                    Untracked browser checks (facts-check.mjs)
 vercel.json            Static Vercel hosting configuration
 ```
 
