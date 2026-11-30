@@ -92,6 +92,13 @@ export function buildFacts({programs,counties,census,censusState,models}){
    largestFall:pick(falls,(a,b)=>a<b),largestRise:pick(rises,(a,b)=>a>b),
    total:{value:cur.total,prior:prev.total,changePct:typeof cur.total==='number'&&typeof prev.total==='number'?pctChange(cur.total,prev.total):null,per100:per100(id,cur.total,null)}};
  };
+ // Colour scale for the county map: the largest absolute change over every county and snapshot, rounded up to a multiple of 5.
+ const countyScaleMax=id=>{
+  let m=0;
+  for(const d of countyDates(id))for(const r of county(id,d).rows)if(r.changePct!==null)m=Math.max(m,Math.abs(r.changePct));
+  return Math.max(5,Math.ceil(m/5)*5);
+ };
+ const countyNote=counties.zeroValueNote;
  const model=id=>models.models[id]||unknown(`forecast program: ${id}`);
  const forecast=id=>{
   const m=model(id),b=m.backtest;
@@ -121,7 +128,7 @@ export function buildFacts({programs,counties,census,censusState,models}){
    ?'. There is no usable count from a year earlier to compare.'
    :`, ${changeWords(snap.yoyPct)} from ${formatValue(snap.prior.value,snap.unit)} in ${monthLabel(snap.prior.date)}.`)
  };
- return {asOf,program,headline,dek,observation,countyDates,county,forecast};
+ return {asOf,program,headline,dek,observation,countyDates,county,countyScaleMax,countyNote,forecast};
 }
 
 const num=v=>typeof v==='number'?formatValue(v):'n/a';
@@ -163,6 +170,8 @@ export function factText(facts,id){
   }
   return bad();
  }
+ if(a==='county'&&p.length===2&&b==='note')return facts.countyNote;
+ if(a==='county'&&p.length===3&&p[2]==='scaleMax')return `±${facts.countyScaleMax(b)}%`;
  if(a==='county'&&p.length>=5){
   const c=facts.county(b,p[2]);
   const name=p.slice(3,-1).join('.'),field=p.at(-1);
