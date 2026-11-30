@@ -22,7 +22,7 @@ export function render(root,facts,data){
   numbersTable(root,{
    caption:`${p.name} by month, as published by the NJ Division of Family Development`,
    columns:['Month',p.name,'Source'],
-   rows:p.observations.map(o=>[o.date,{fact:`obs.${p.id}.${o.date}`},sourceCell(sources,o)]),
+   rows:p.observations.map(o=>[{fact:`month.${o.date}`},{fact:`obs.${p.id}.${o.date}`},sourceCell(sources,o)]),
    facts
   });
  }

@@ -1,7 +1,7 @@
 import {setFact} from '../set-fact.js';
 import {factText} from '../facts.js';
 import {lineChart} from '../charts/line.js';
-import {numbersTable,sourceCell} from '../numbers.js';
+import {numbersTable,sourceCell,snapshotSource} from '../numbers.js';
 
 // Explore the data: any program over a chosen range, an optional labelled 12-month average,
 // the observations table and CSV downloads; plus a county table for any snapshot.
@@ -97,7 +97,7 @@ function renderProgram(root,facts,data){
  avg.addEventListener('change',()=>{program.avg=avg.checked;draw();});
 }
 
-function renderCounties(root,facts){
+function renderCounties(root,facts,data){
  const prev=countyBlock;
  const box=make('div','explore-block',root);
  make('h3','',box).textContent='Counties';
@@ -139,6 +139,7 @@ function renderCounties(root,facts){
   cap.append(' by county, ');
   setFact(make('span','',cap),facts,`month.${date}`);
   details.querySelector('.numbers-scroll').setAttribute('aria-label',cap.textContent);
+  snapshotSource(details,data,pid,date);
   download(dl,`njcsv-counties-${pid}-${date}.csv`,toCsv(['county','value','change_from_year_earlier_pct','per_100_households'],
    [['New Jersey total',c.total.value,c.total.changePct,c.total.per100],...c.rows.map(r=>[r.county,r.value,r.changePct,r.per100])]
     .map(([n,v,ch,p])=>[n,v,typeof ch==='number'?ch.toFixed(1):'',typeof p==='number'?p.toFixed(1):''])));
@@ -151,7 +152,7 @@ function renderCounties(root,facts){
 export function render(root,facts,data){
  root.querySelectorAll(':scope > :not(h2)').forEach(n=>n.remove());
  renderProgram(root,facts,data);
- renderCounties(root,facts);
+ renderCounties(root,facts,data);
 }
 
 export function redraw(){program&&program.chart&&program.chart.redraw();}

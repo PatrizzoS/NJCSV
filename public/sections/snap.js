@@ -36,7 +36,7 @@ export function render(root,facts,data){
  numbersTable(root,{
   caption:'SNAP households by month, as published by the NJ Division of Family Development',
   columns:['Month','Households','Source'],
-  rows:obs.map(o=>[o.date,{fact:`obs.snap.${o.date}`},sourceCell(sources,o)]),
+  rows:obs.map(o=>[{fact:`month.${o.date}`},{fact:`obs.snap.${o.date}`},sourceCell(sources,o)]),
   notes:annotations,
   facts
  });

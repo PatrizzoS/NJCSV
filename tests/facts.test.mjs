@@ -330,3 +330,18 @@ test('methods.models drops figures when programs were trained differently',()=>{
  const f=buildFacts({...files,models:m});
  assert.doesNotMatch(factText(f,'methods.models'),/84/);
 });
+
+test('backtest wording follows the sign of the improvement',()=>{
+ for(const id of ['snap','tanf','ga','tanfEA','gaEA']){
+  const t=factText(facts,`forecast.${id}.backtest`),imp=models.models[id].backtest.improvementPct;
+  assert.doesNotMatch(t,/\((-|−)/,id);
+  const r=Math.round(imp);
+  const tail=r>0?`(${r}% smaller).`:r<0?`(${-r}% larger; the simple guess did better).`:'(about the same).';
+  assert.ok(t.endsWith(tail),`${id}: ${t}`);
+ }
+ assert.match(factText(facts,'forecast.tanfEA.backtest'),/average miss 109, against 98 for a same-month-last-year guess \(11% larger; the simple guess did better\)\.$/);
+});
+
+test('forecast method paragraph is a fact',()=>{
+ assert.match(factText(facts,'methods.forecastHow'),/^The model learns from each program’s recent monthly counts/);
+});

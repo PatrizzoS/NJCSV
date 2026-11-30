@@ -14,7 +14,7 @@ One scrolling page with seven chapters, linked from the header (old `#trends`, `
 6. **Explore the data** (`#explore`): any program over a chosen range with an optional, labelled 12-month average, the observations table and a CSV download; and a county table for any program and snapshot (Child Support as cases with orders) with its own CSV.
 7. **Sources** (`#sources`): a methods summary, the editorial notes with their sources, the published quality notes, and the report library grouped by year.
 
-Every chart has a "Show the numbers" table with a source link for each value. Light and dark themes follow the system setting and can be toggled. Lines draw in when their chapter scrolls into view; under `prefers-reduced-motion` everything shows its final state at once.
+Every line chart and the cash rows have a "Show the numbers" table with a source link for each value. County tables and the county map link the report page and table for the snapshot shown. Light and dark themes follow the system setting and can be toggled. Lines draw in when their chapter scrolls into view; under `prefers-reduced-motion` everything shows its final state at once.
 
 ## Accuracy rules
 

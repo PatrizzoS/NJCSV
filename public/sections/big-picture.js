@@ -80,7 +80,7 @@ export function render(root,facts,data){
  numbersTable(root,{
   caption:{fact:'dek.bigPictureTable'},
   columns:['Month','SNAP households','SNAP index','SNAP source','WFNJ/TANF families','WFNJ/TANF index','WFNJ/TANF source'],
-  rows:dates.map(d=>[d,{fact:`obs.snap.${d}`},{fact:`index.snap.${d}`},src(snapBy.get(d)),{fact:`obs.tanf.${d}`},{fact:`index.tanf.${d}`},src(tanfBy.get(d))]),
+  rows:dates.map(d=>[{fact:`month.${d}`},{fact:`obs.snap.${d}`},{fact:`index.snap.${d}`},src(snapBy.get(d)),{fact:`obs.tanf.${d}`},{fact:`index.tanf.${d}`},src(tanfBy.get(d))]),
   notes:annotations,
   facts
  });

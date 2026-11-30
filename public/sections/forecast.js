@@ -2,7 +2,7 @@ import {setFact} from '../set-fact.js';
 import {onFirstVisible} from '../motion.js';
 import {factText} from '../facts.js';
 import {lineChart} from '../charts/line.js';
-import {numbersTable} from '../numbers.js';
+import {numbersTable,sourceCell} from '../numbers.js';
 
 // Chapter 5: the model's six-month forecast with its own error band, for one monthly program at a time.
 const PROGRAMS=['snap','tanf','ga','tanfEA','gaEA'];
@@ -54,10 +54,10 @@ function drawProgram(facts,data){
  tableBox.replaceChildren();
  numbersTable(tableBox,{
   caption:`${p.name}: observed months and the forecast with its error band`,
-  columns:['Month','Observed','Forecast','Low end of band','High end of band'],
+  columns:['Month','Observed','Forecast','Low end of band','High end of band','Source'],
   rows:[
-   ...obs.map(o=>[{fact:`month.${o.date}`},{fact:`obs.${pid}.${o.date}`},'','','']),
-   ...f.points.map(x=>[{fact:`month.${x.date}`},'',{fact:`forecast.${pid}.${x.date}.value`},{fact:`forecast.${pid}.${x.date}.lower`},{fact:`forecast.${pid}.${x.date}.upper`}])
+   ...obs.map(o=>[{fact:`month.${o.date}`},{fact:`obs.${pid}.${o.date}`},'','','',sourceCell(data.programs.sources,o)]),
+   ...f.points.map(x=>[{fact:`month.${x.date}`},'',{fact:`forecast.${pid}.${x.date}.value`},{fact:`forecast.${pid}.${x.date}.lower`},{fact:`forecast.${pid}.${x.date}.upper`},''])
   ],
   facts
  });
@@ -84,7 +84,7 @@ export function render(root,facts,data){
  const maeBox=make('div','mae',root);
  const how=make('details','how',root);
  make('summary','',how).textContent='How the forecast works';
- make('p','',how).textContent='The model learns from each program’s recent monthly counts, the count a year earlier and the time of year, then projects the coming months. To test it, it was rerun from earlier starting points and its forecasts were compared with the counts published later. The shaded band comes from those past misses, not from a formula.';
+ setFact(make('p','',how),facts,'methods.forecastHow');
  const howBox=make('p','',how);
  const tableBox=make('div','',root);
 

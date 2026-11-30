@@ -137,7 +137,7 @@ export function buildFacts({programs,counties,census,censusState,models}){
  const same=k=>ms.every(m=>m[k]===ms[0][k]);
  const m0=ms[0];
  const methods={
-  origin:`Counts come from the NJ Division of Family Development’s Current Program Statistics reports: ${programs.sources.length} reports dated ${monthLabel(reportDates[0])} to ${monthLabel(reportDates.at(-1))}, retrieved ${dayLabel(programs.retrievedAt)}. Statewide series start in ${monthLabel(programs.coverageStart)}. Every value in the tables links to the report page and table it was read from.`,
+  origin:`Counts come from the NJ Division of Family Development’s Current Program Statistics reports: ${programs.sources.length} reports dated ${monthLabel(reportDates[0])} to ${monthLabel(reportDates.at(-1))}, retrieved ${dayLabel(programs.retrievedAt)}. Statewide series start in ${monthLabel(programs.coverageStart)}. Every table links each value, or for county tables the whole snapshot, to the report page and table it was read from.`,
   models:(same('trainingWindow')&&same('trainingStart')&&same('trainingEnd')
    ?`The forecast is a ridge autoregression fitted to each monthly program’s last ${m0.trainingWindow} months (${monthLabel(m0.trainingStart)} to ${monthLabel(m0.trainingEnd)}).`
    :'The forecast is a ridge autoregression fitted to each monthly program’s recent months.')
@@ -145,6 +145,7 @@ export function buildFacts({programs,counties,census,censusState,models}){
    ?` It was tested by refitting from ${m0.backtest.originCount} earlier starting points;`
    :' It was tested by refitting from earlier starting points;')
    +' its error band and typical misses come from those tests. It is a statistical estimate, not a statement of what must happen.',
+  forecastHow:'The model learns from each program’s recent monthly counts, the count a year earlier and the time of year, then projects the coming months. To test it, it was rerun from earlier starting points and its forecasts were compared with the counts published later. The shaded band comes from those past misses, not from a formula.',
   limits:`Counts are administrative units (households, families or cases), not unique people. County figures are ${counties.frequency.charAt(0).toLowerCase()+counties.frequency.slice(1)} Child Support amounts are nominal dollars, not adjusted for inflation. This is an independent visualization, not an official State of New Jersey website.`
  };
  const reportYears=[...new Set(reportDates.map(d=>d.slice(0,4)))].sort().reverse()
@@ -154,6 +155,8 @@ export function buildFacts({programs,counties,census,censusState,models}){
 }
 
 const num=v=>typeof v==='number'?formatValue(v):'n/a';
+// Model miss against the same-month-last-year guess: a negative improvement means the guess did better.
+const improvementWords=pct=>{const r=Math.round(pct);return r>0?`${r}% smaller`:r<0?`${-r}% larger; the simple guess did better`:'about the same';};
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 function dayLabel(iso){const [y,m,d]=iso.split('-').map(Number);return `${MONTHS[m-1]} ${d}, ${y}`;}
 const index=(list,k)=>/^(0|[1-9][0-9]*)$/.test(k)&&Number(k)<list.length?list[Number(k)]:null;
@@ -224,7 +227,7 @@ export function factText(facts,id){
  if(id==='forecast.bandLabel')return FORECAST_BAND_LABEL;
  if(a==='forecast'&&p.length===3&&p[2]==='backtest'){
   const f=facts.forecast(b);
-  return `Tested from ${f.originCount} starting points, ${monthShort(f.firstOrigin)}–${monthShort(f.lastOrigin)}: average miss ${formatValue(f.overallMae)}, against ${formatValue(f.baselineMae)} for a same-month-last-year guess (${Math.round(f.improvementPct)}% smaller).`;
+  return `Tested from ${f.originCount} starting points, ${monthShort(f.firstOrigin)}–${monthShort(f.lastOrigin)}: average miss ${formatValue(f.overallMae)}, against ${formatValue(f.baselineMae)} for a same-month-last-year guess (${improvementWords(f.improvementPct)}).`;
  }
  if(a==='forecast'&&p.length===4){
   const f=facts.forecast(b);

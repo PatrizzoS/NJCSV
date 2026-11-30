@@ -64,3 +64,18 @@ export function sourceCell(sources,o){
  if(!s)return o.source;
  return {href:`${s.url}#page=${o.page}`,text:`${o.source}, p. ${o.page}, table ${o.table}`};
 }
+
+// "Source: <report, page, table>" line for a county snapshot, replacing any previous one in parent.
+export function snapshotSource(parent,data,programId,date){
+ parent.querySelector(':scope > .snapshot-source')?.remove();
+ const snap=data.counties.programs.find(p=>p.id===programId)?.snapshots.find(s=>s.date===date);
+ if(!snap)return null;
+ const cell=sourceCell(data.programs.sources,snap);
+ const p=document.createElement('p');
+ p.className='snapshot-source';
+ p.append('Source: ');
+ if(typeof cell==='string')p.append(cell);
+ else{const a=document.createElement('a');a.href=cell.href;a.textContent=cell.text;a.target='_blank';a.rel='noopener';p.append(a);}
+ parent.append(p);
+ return p;
+}

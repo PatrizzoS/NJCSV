@@ -1,5 +1,6 @@
 import {setFact} from '../set-fact.js';
 import {tileMap} from '../charts/tiles.js';
+import {snapshotSource} from '../numbers.js';
 
 const PROGRAMS=[['snap','SNAP'],['tanf','WFNJ/TANF'],['ga','General Assistance']];
 const STEP_MS=700;
@@ -42,6 +43,7 @@ export function render(root,facts,data){
  const monthLabel=make('span','county-month',sliderRow);
 
  const map=tileMap(make('div','county-map',root),{facts,programId:pid,date});
+ const sourceBox=make('div','',root);
  const note=make('p','county-note',root);
  setFact(note,facts,'county.note');
 
@@ -55,6 +57,7 @@ export function render(root,facts,data){
   slider.setAttribute('aria-valuetext',monthLabel.textContent);
   setFact(h2,facts,`headline.counties.${pid}.${date}`);
   map.set({programId:pid,date});
+  snapshotSource(sourceBox,data,pid,date);
  }
  paint();
 
