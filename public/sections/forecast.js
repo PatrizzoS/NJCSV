@@ -1,5 +1,5 @@
 import {setFact} from '../set-fact.js';
-import {onFirstVisible} from '../motion.js';
+import {drawInWhenVisible} from '../motion.js';
 import {factText} from '../facts.js';
 import {lineChart} from '../charts/line.js';
 import {numbersTable,sourceCell} from '../numbers.js';
@@ -35,7 +35,7 @@ function drawProgram(facts,data){
  };
  // First draw waits for the chart to scroll into view; program switches morph the observed line.
  if(state.chart)state.chart.update(opts);
- else{const c=state.chart=lineChart(chartBox,opts);c.prime();onFirstVisible(chartBox,()=>c.play());}
+ else{drawInWhenVisible(state.chart=lineChart(chartBox,opts),chartBox);}
 
  maeBox.replaceChildren();
  const table=make('table','mae-table',maeBox);

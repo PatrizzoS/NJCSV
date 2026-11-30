@@ -199,3 +199,8 @@ a.pill{display:inline-flex;align-items:center;text-decoration:none}
 .county-pick{max-width:100%}
 .county-select{min-width:0;max-width:100%;flex:0 1 auto}
 .snapshot-source{font-size:14px;color:var(--muted);margin:8px 0 0}
+/* Charts never print blank, even if their draw-in has not run. */
+@media print{
+  .line-chart .is-hidden{opacity:1!important}
+  .line-chart path.is-drawing{stroke-dasharray:none!important;stroke-dashoffset:0!important}
+}

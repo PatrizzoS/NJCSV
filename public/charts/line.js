@@ -9,6 +9,7 @@ import {reducedMotion} from '../motion.js';
 // points: [{date, value, fact, position:'above'|'below'}] extra labelled points; text via setFact
 // Returns {redraw(), highlight(id|null), play(), update(options)}.
 //  play(): draw the lines in from the left (no-op under reduced motion).
+//  prime(): show the blank starting state until play(). finish(): jump to the final state.
 //  update({series, yLabel, yFormat, ariaLabel, points, band}): redraw with new data; lines whose id
 //   matches a previous series morph into place over 500 ms (both polylines resampled along x).
 const NS='http://www.w3.org/2000/svg';
@@ -227,12 +228,12 @@ export function lineChart(container,{series,annotations=[],points=[],band=null,y
 
   if(!pending&&!waiting)return;
   for(const r of reveal)r.node.classList.add('is-hidden');
-  for(const {p,cum} of paths){const L=cum.at(-1)+2;p.style.strokeDasharray=`${L} ${L}`;p.style.strokeDashoffset=L;}
+  for(const {p,cum} of paths){const L=cum.at(-1)+2;p.classList.add('is-drawing');p.style.strokeDasharray=`${L} ${L}`;p.style.strokeDashoffset=L;}
   // Primed: stay at the blank starting state until play().
   if(waiting)return;
   pending=false;
   const finish=()=>{
-   for(const {p} of paths){p.style.strokeDasharray='';p.style.strokeDashoffset='';}
+   for(const {p} of paths){p.classList.remove('is-drawing');p.style.strokeDasharray='';p.style.strokeDashoffset='';}
    for(const r of reveal)r.node.classList.remove('is-hidden');
    running=null;
   };
@@ -253,6 +254,8 @@ export function lineChart(container,{series,annotations=[],points=[],band=null,y
   highlight(id){active=id||null;const svg=fig.querySelector('svg');if(svg)applyHighlight(svg,MORPH);},
   // prime(): show the blank starting state now, so a later play() does not flash the finished chart first.
   prime(){if(reducedMotion())return;waiting=true;draw();},
+  // finish(): final state now, whether waiting or mid draw-in (used before printing).
+  finish(){waiting=false;pending=false;draw();},
   play(){const was=waiting;waiting=false;if(reducedMotion()){if(was)draw();return;}pending=true;draw();},
   update(next){
    const before=new Map(lastPts),prevGeo=geometry;

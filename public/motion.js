@@ -22,3 +22,17 @@ export function onFirstVisible(el,callback){
  io.observe(el);
  return ()=>io.disconnect();
 }
+
+// Charts that may be waiting for their draw-in. Printing finishes all of them so nothing prints blank.
+const charts=new Set();
+if(typeof window!=='undefined')window.addEventListener('beforeprint',()=>{for(const c of charts)c.finish();});
+
+// Draw a chart in when el first scrolls into view. Charts must never stay blank: without
+// IntersectionObserver or under reduced motion the chart is simply left in its final state.
+export function drawInWhenVisible(chart,el){
+ charts.add(chart);
+ if(reducedMotion()||!('IntersectionObserver' in window))return;
+ if(visibleFraction(el)>=THRESHOLD){chart.play();return;}
+ chart.prime();
+ onFirstVisible(el,()=>chart.play());
+}

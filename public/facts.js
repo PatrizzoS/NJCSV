@@ -2,7 +2,7 @@ import {monthLabel,monthShort,yearEarlier,formatValue,formatChange,changeWords,p
 
 // Chapter 1 index: each series' first observation equals INDEX_BASE.
 export const INDEX_BASE=100;
-export const FORECAST_BAND_LABEL='Shaded: the middle 80% of past forecast errors';
+export const FORECAST_BAND_LABEL='Shaded: range from past forecast errors (10th–90th percentile, widened where needed to include the forecast)';
 const COUNTY_NOUNS={snap:'households',tanf:'families',ga:'cases',tanfEA:'families',gaEA:'cases',childSupport:'cases with orders'};
 const PER100=new Set(['snap','tanf','ga']);
 const unknown=what=>{throw new Error(`Unknown ${what}`);};
@@ -233,7 +233,7 @@ export function factText(facts,id){
   const f=facts.forecast(b);
   if(p[2]==='mae'){
    if(!Object.hasOwn(f.mae,p[3]))return bad();
-   return `usually within ${formatValue(f.mae[p[3]])}`;
+   return `average miss ${formatValue(f.mae[p[3]])}`;
   }
   const pt=f.points.find(x=>x.date===p[2]);
   if(pt&&['value','lower','upper'].includes(p[3]))return formatValue(pt[p[3]]);

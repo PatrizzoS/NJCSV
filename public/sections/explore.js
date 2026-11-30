@@ -63,6 +63,8 @@ function renderProgram(root,facts,data){
   const f=facts.program(p.id);
   const monthly=p.frequency==='monthly';
   avg.disabled=!monthly;
+  // Quarterly Child Support has no 12-month average: show the box unchecked, not checked-but-disabled.
+  if(!monthly){avg.checked=false;program.avg=false;}
   avgLabel.classList.toggle('is-disabled',!monthly);
   const years=RANGES.find(r=>r[0]===program.range)[2];
   const from=years?addMonths(f.latest.date,-(12*years-1)):p.observations[0].date;

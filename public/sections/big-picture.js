@@ -1,5 +1,5 @@
 import {setFact} from '../set-fact.js';
-import {onFirstVisible} from '../motion.js';
+import {drawInWhenVisible} from '../motion.js';
 import {factText,INDEX_BASE} from '../facts.js';
 import {lineChart} from '../charts/line.js';
 import {numbersTable,sourceCell} from '../numbers.js';
@@ -67,8 +67,7 @@ export function render(root,facts,data){
   facts
  });
  const drawn=chart;
- drawn.prime();
- onFirstVisible(box,()=>drawn.play());
+ drawInWhenVisible(drawn,box);
 
  figureStrip(root,facts);
 

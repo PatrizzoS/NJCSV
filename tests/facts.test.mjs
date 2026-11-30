@@ -171,9 +171,11 @@ test('forecast facts',()=>{
  assert.equal(f.improvementPct,m.backtest.improvementPct);assert.equal(f.originCount,m.backtest.originCount);
  assert.equal(f.firstOrigin,m.backtest.firstOrigin);assert.equal(f.lastOrigin,m.backtest.lastOrigin);
  assert.equal(facts.headline.forecast('snap'),'The model projects 397,955 households in December 2026, down 1% from June 2026.');
- assert.equal(FORECAST_BAND_LABEL,'Shaded: the middle 80% of past forecast errors');
+ assert.equal(FORECAST_BAND_LABEL,'Shaded: range from past forecast errors (10th–90th percentile, widened where needed to include the forecast)');
  for(const k of ['value','lower','upper'])assert.equal(factText(facts,`forecast.snap.2026-12.${k}`),m.forecast.at(-1)[k].toLocaleString('en-US'));
- assert.equal(factText(facts,'forecast.snap.mae.3'),'usually within 5,159');
+ assert.equal(factText(facts,'forecast.snap.mae.3'),'average miss 5,159');
+ for(const id of ['snap','tanf','ga','tanfEA','gaEA'])for(const h of [1,3,6])
+  assert.equal(factText(facts,`forecast.${id}.mae.${h}`),`average miss ${models.models[id].backtest.metrics.find(m=>m.horizon===h).mae.toLocaleString('en-US')}`);
  assert.equal(factText(facts,'headline.forecast.snap'),facts.headline.forecast('snap'));
 });
 

@@ -14,7 +14,7 @@ One scrolling page with seven chapters, linked from the header (old `#trends`, `
 6. **Explore the data** (`#explore`): any program over a chosen range with an optional, labelled 12-month average, the observations table and a CSV download; and a county table for any program and snapshot (Child Support as cases with orders) with its own CSV.
 7. **Sources** (`#sources`): a methods summary, the editorial notes with their sources, the published quality notes, and the report library grouped by year.
 
-Every line chart and the cash rows have a "Show the numbers" table with a source link for each value. County tables and the county map link the report page and table for the snapshot shown. Light and dark themes follow the system setting and can be toggled. Lines draw in when their chapter scrolls into view; under `prefers-reduced-motion` everything shows its final state at once.
+Every line chart and the cash rows have a "Show the numbers" table with a source link for each value. County tables and the county map link the report page and table for the snapshot shown. Light and dark themes follow the system setting and can be toggled. Lines draw in when their chapter scrolls into view. Charts are never left blank: under `prefers-reduced-motion`, without IntersectionObserver, or when printing, every chart shows its final state.
 
 ## Accuracy rules
 
@@ -58,7 +58,7 @@ npm run build
 PLAYWRIGHT_DIR=/path/to/scratch node qa/facts-check.mjs
 ```
 
-It prints `facts-check: N tagged facts matched, 0 mismatches` or exits 1 with each mismatch. `qa/` is gitignored, so keep a copy of the script if you clone fresh.
+It prints `facts-check: N tagged facts matched, 0 mismatches` or exits 1 with each mismatch. `PLAYWRIGHT_DIR=/path/to/scratch node qa/print-check.mjs` checks that no chart is ever left blank: without IntersectionObserver, under print media, and after `beforeprint`. `qa/` is gitignored, so keep a copy of the script if you clone fresh.
 
 The production build is `dist/`. Normal builds use the checked-in data snapshot; they do not download reports or train models.
 
