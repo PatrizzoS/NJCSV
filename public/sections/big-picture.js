@@ -1,4 +1,5 @@
 import {setFact} from '../set-fact.js';
+import {onFirstVisible} from '../motion.js';
 import {factText,INDEX_BASE} from '../facts.js';
 import {lineChart} from '../charts/line.js';
 import {numbersTable,sourceCell} from '../numbers.js';
@@ -56,15 +57,18 @@ export function render(root,facts,data){
 
  const ids=LINES.map(l=>l.id);
  const annotations=ANNOTATIONS.filter(a=>a.programs.some(p=>ids.includes(p)));
- chart=lineChart(make('div','chart',root),{
+ const box=make('div','chart',root);
+ chart=lineChart(box,{
   series:LINES.map(l=>({...l,values:facts.program(l.id).indexed})),
   annotations,
   baseline:INDEX_BASE,
   yFormat:d=>String(d),
   ariaLabel:`Line chart of SNAP and WFNJ/TANF. ${factText(facts,'dek.bigPicture')} ${factText(facts,'headline.bigPicture')}`,
-  animate:true,
   facts
  });
+ const drawn=chart;
+ drawn.prime();
+ onFirstVisible(box,()=>drawn.play());
 
  figureStrip(root,facts);
 

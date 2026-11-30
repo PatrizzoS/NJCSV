@@ -1,4 +1,5 @@
 import {setFact} from '../set-fact.js';
+import {reducedMotion} from '../motion.js';
 
 // Reusable line chart. Plots the values it is given with straight segments (no smoothing).
 // series: [{id, label, values:[{date:'YYYY-MM', value}], color:'--token'|css colour, width, endFact?, endLabel?:false, dash?:'6 5'}]
@@ -6,12 +7,16 @@ import {setFact} from '../set-fact.js';
 // band: {values:[{date, lower, upper}], color} shaded range drawn under the lines (e.g. a forecast error band)
 // annotations: entries from annotations.js (dashed rule + linked label at the date)
 // points: [{date, value, fact, position:'above'|'below'}] extra labelled points; text via setFact
-// Returns {redraw(), highlight(id|null)}.
+// Returns {redraw(), highlight(id|null), play(), update(options)}.
+//  play(): draw the lines in from the left (no-op under reduced motion).
+//  update({series, yLabel, yFormat, ariaLabel, points, band}): redraw with new data; lines whose id
+//   matches a previous series morph into place over 500 ms (both polylines resampled along x).
 const NS='http://www.w3.org/2000/svg';
 const DURATION=1800;
+const MORPH=500;
+const SAMPLES=160;
 const token=name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const colour=c=>typeof c==='string'&&c.startsWith('--')?token(c):c;
-const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function el(parent,name,attrs={}){
  const n=document.createElementNS(NS,name);
@@ -41,24 +46,52 @@ export function annotationsInRange(annotations,series){
  return annotations.filter(a=>a.date>=lo&&a.date<=hi);
 }
 
+// Resample a polyline (sorted by x) to n points evenly spaced in x, for morphing between lines of different lengths.
+function resample(pts,n){
+ const out=[],x0=pts[0][0],x1=pts.at(-1)[0];
+ let j=0;
+ for(let i=0;i<n;i++){
+  const x=n===1?x0:x0+(x1-x0)*i/(n-1);
+  while(j<pts.length-2&&pts[j+1][0]<x)j++;
+  const [ax,ay]=pts[j],[bx,by]=pts[Math.min(j+1,pts.length-1)];
+  const t=bx===ax?0:Math.max(0,Math.min(1,(x-ax)/(bx-ax)));
+  out.push([x,ay+(by-ay)*t]);
+ }
+ return out;
+}
+const pathOf=pts=>'M'+pts.map(p=>p[0].toFixed(2)+','+p[1].toFixed(2)).join('L');
+
 export function lineChart(container,{series,annotations=[],points=[],band=null,yFormat,yLabel='',baseline=0,zero=true,ariaLabel,animate=false,facts}){
  const d3=window.d3;
  const parse=d3.utcParse('%Y-%m');
- const fmt=yFormat||d3.format(',');
- const data=series.map(s=>({...s,parsed:s.values.map(v=>({date:parse(v.date),value:v.value}))}));
- const bandParsed=band?band.values.map(v=>({date:parse(v.date),lower:v.lower,upper:v.upper})):[];
+ let fmt=yFormat||d3.format(',');
+ let data,bandParsed;
+ const setData=(s,b)=>{
+  data=s.map(x=>({...x,parsed:x.values.map(v=>({date:parse(v.date),value:v.value}))}));
+  band=b;
+  bandParsed=b?b.values.map(v=>({date:parse(v.date),lower:v.lower,upper:v.upper})):[];
+ };
+ setData(series,band);
+ let lastPts=new Map();
  let active=null;
  let pending=animate&&!reducedMotion();
+ let waiting=false;
  let running=null;
 
  const fig=document.createElement('div');
  fig.className='line-chart';
  container.append(fig);
 
- function applyHighlight(svg){
+ let geometry=null;
+ // Dimmed series fade with a d3 transition (instant under reduced motion or on redraw).
+ function applyHighlight(svg,duration=0){
   for(const g of svg.querySelectorAll('[data-series]')){
    const dim=active!==null&&g.dataset.series!==active;
    g.classList.toggle('is-dim',dim);
+   const sel=d3.select(g).interrupt('dim');
+   // Inline opacity only while dimmed or fading, so the draw-in's .is-hidden class still applies.
+   if(!duration||reducedMotion()){g.style.opacity=dim?'0.18':'';continue;}
+   sel.transition('dim').duration(duration).style('opacity',dim?0.18:1).on('end',()=>{if(!dim)g.style.opacity='';});
   }
  }
 
@@ -97,6 +130,7 @@ export function lineChart(container,{series,annotations=[],points=[],band=null,y
   m.left=Math.ceil(Math.max(0,...tickLabels.map(l=>l.getComputedTextLength())))+8;
   const iw=W-m.left-m.right,ih=H-m.top-m.bottom;
   root.setAttribute('transform',`translate(${m.left},${m.top})`);
+  geometry={left:m.left,top:m.top};
   y.range([ih,0]);
   const x=d3.scaleUtc().domain(d3.extent(all,d=>d.date)).range([0,iw]);
   ticks.forEach((t,i)=>{
@@ -156,13 +190,14 @@ export function lineChart(container,{series,annotations=[],points=[],band=null,y
   const line=d3.line().x(d=>x(d.date)).y(d=>y(d.value)).curve(d3.curveLinear);
   const paths=data.map(s=>{
    const g=el(lines,'g',{'data-series':s.id,class:'series'});
+   if(s.parsed.length&&!s.dash)lastPts.set(s.id,s.parsed.map(d=>[x(d.date),y(d.value)]));
    const p=el(g,'path',{d:line(s.parsed),fill:'none',stroke:colour(s.color),'stroke-width':s.width||2,'stroke-linejoin':'round','stroke-linecap':s.dash?'butt':'round','stroke-dasharray':s.dash});
    // Dashed lines keep their dash pattern: they appear whole when the front reaches them instead of being drawn on.
    if(s.dash){reveal.push({x:x(s.parsed[0].date),node:g});return null;}
    const pts=s.parsed.map(d=>[x(d.date),y(d.value)]);
    const cum=[0];
    for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
-   return {p,pts,cum};
+   return {id:s.id,p,pts,cum};
   }).filter(Boolean);
 
   // End labels at the last point, nudged apart vertically if they collide.
@@ -190,10 +225,12 @@ export function lineChart(container,{series,annotations=[],points=[],band=null,y
 
   applyHighlight(svg);
 
-  if(!pending)return;
-  pending=false;
+  if(!pending&&!waiting)return;
   for(const r of reveal)r.node.classList.add('is-hidden');
   for(const {p,cum} of paths){const L=cum.at(-1)+2;p.style.strokeDasharray=`${L} ${L}`;p.style.strokeDashoffset=L;}
+  // Primed: stay at the blank starting state until play().
+  if(waiting)return;
+  pending=false;
   const finish=()=>{
    for(const {p} of paths){p.style.strokeDasharray='';p.style.strokeDashoffset='';}
    for(const r of reveal)r.node.classList.remove('is-hidden');
@@ -213,6 +250,34 @@ export function lineChart(container,{series,annotations=[],points=[],band=null,y
  draw();
  return {
   redraw(){pending=false;draw();},
-  highlight(id){active=id||null;const svg=fig.querySelector('svg');if(svg)applyHighlight(svg);}
+  highlight(id){active=id||null;const svg=fig.querySelector('svg');if(svg)applyHighlight(svg,MORPH);},
+  // prime(): show the blank starting state now, so a later play() does not flash the finished chart first.
+  prime(){if(reducedMotion())return;waiting=true;draw();},
+  play(){const was=waiting;waiting=false;if(reducedMotion()){if(was)draw();return;}pending=true;draw();},
+  update(next){
+   const before=new Map(lastPts),prevGeo=geometry;
+   if('yFormat' in next)fmt=next.yFormat||d3.format(',');
+   if('yLabel' in next)yLabel=next.yLabel;
+   if('ariaLabel' in next)ariaLabel=next.ariaLabel;
+   if('points' in next)points=next.points;
+   lastPts=new Map();
+   pending=false;waiting=false;
+   setData(next.series??series,'band' in next?next.band:band);
+   series=next.series??series;
+   draw();
+   if(reducedMotion())return;
+   const svg=fig.querySelector('svg');
+   for(const g of svg.querySelectorAll('.lines [data-series]')){
+    const old=before.get(g.dataset.series),now=lastPts.get(g.dataset.series),path=g.querySelector('path');
+    if(!old||!now||!path||!prevGeo)continue;
+    // Old points were in the previous plot's frame; shift them into this one.
+    const dx=prevGeo.left-geometry.left,dy=prevGeo.top-geometry.top;
+    const a=resample(old.map(([px,py])=>[px+dx,py+dy]),SAMPLES),b=resample(now,SAMPLES);
+    const final=path.getAttribute('d');
+    d3.select(path).transition('morph').duration(MORPH).ease(d3.easeCubicInOut)
+     .attrTween('d',()=>t=>pathOf(a.map((p,i)=>[p[0]+(b[i][0]-p[0])*t,p[1]+(b[i][1]-p[1])*t])))
+     .on('end interrupt',()=>path.setAttribute('d',final));
+   }
+  }
  };
 }

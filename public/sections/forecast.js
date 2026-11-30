@@ -1,4 +1,5 @@
 import {setFact} from '../set-fact.js';
+import {onFirstVisible} from '../motion.js';
 import {factText} from '../facts.js';
 import {lineChart} from '../charts/line.js';
 import {numbersTable} from '../numbers.js';
@@ -20,8 +21,7 @@ function drawProgram(facts,data){
  setFact(h2,facts,`headline.forecast.${pid}`);
 
  // Observed months solid; the forecast line and band start at the last observation so they join it.
- chartBox.replaceChildren();
- state.chart=lineChart(chartBox,{
+ const opts={
   series:[
    {id:'observed',label:p.name,values:obs.map(o=>({date:o.date,value:o.value})),color:'--ink',width:2.5,endLabel:false},
    {id:'forecast',label:p.name,values:[{date:last.date,value:last.value},...f.points.map(x=>({date:x.date,value:x.value}))],color:'--blue',width:2.5,dash:'6 5',endFact:`forecast.${pid}.${f.points.at(-1).date}.value`}
@@ -32,7 +32,10 @@ function drawProgram(facts,data){
   zero:false,
   ariaLabel:`Line chart of ${p.name}: the last ${obs.length} observed months, then the forecast with its error band. ${factText(facts,`headline.forecast.${pid}`)}`,
   facts
- });
+ };
+ // First draw waits for the chart to scroll into view; program switches morph the observed line.
+ if(state.chart)state.chart.update(opts);
+ else{const c=state.chart=lineChart(chartBox,opts);c.prime();onFirstVisible(chartBox,()=>c.play());}
 
  maeBox.replaceChildren();
  const table=make('table','mae-table',maeBox);

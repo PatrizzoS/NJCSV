@@ -67,20 +67,21 @@ function renderProgram(root,facts,data){
   const years=RANGES.find(r=>r[0]===program.range)[2];
   const from=years?addMonths(f.latest.date,-(12*years-1)):p.observations[0].date;
   const obs=p.observations.filter(o=>o.date>=from);
-  const series=[{id:p.id,label:p.name,values:obs.map(o=>({date:o.date,value:o.value})),color:'--blue',width:2.5,endFact:`obs.${p.id}.${f.latest.date}`}];
+  const series=[{id:'program',label:p.name,values:obs.map(o=>({date:o.date,value:o.value})),color:'--blue',width:2.5,endFact:`obs.${p.id}.${f.latest.date}`}];
   if(monthly&&program.avg){
    const mean=trailingMean(p.observations).filter(o=>o.value!==null&&o.date>=from);
    if(mean.length)series.push({id:'avg',label:'12-month average',values:mean,color:'--orange',width:2});
   }
   const usd=f.unit==='Nominal USD';
-  chartBox.replaceChildren();
-  program.chart=lineChart(chartBox,{
+  const opts={
    series,
    yLabel:factText(facts,`program.${p.id}.unitLabel`),
    yFormat:usd?v=>v===0?'$0':`$${window.d3.format('.3~s')(v).replace('G','B')}`:undefined,
    ariaLabel:`Line chart of ${p.name}, ${factText(facts,`month.${obs[0].date}`)} to ${factText(facts,`program.${p.id}.latestDate`)}${series.length>1?', with its 12-month average':''}.`,
    facts
-  });
+  };
+  // Program, range and average switches morph the lines over 500 ms.
+  if(program.chart)program.chart.update(opts);else program.chart=lineChart(chartBox,opts);
   tableBox.replaceChildren();
   numbersTable(tableBox,{
    caption:`${p.name} by month, as published by the NJ Division of Family Development`,

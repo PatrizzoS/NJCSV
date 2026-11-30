@@ -1,4 +1,5 @@
 import {setFact} from '../set-fact.js';
+import {onFirstVisible} from '../motion.js';
 import {factText} from '../facts.js';
 import {lineChart} from '../charts/line.js';
 import {numbersTable,sourceCell} from '../numbers.js';
@@ -16,7 +17,8 @@ export function render(root,facts,data){
  setFact(make('p','dek',root),facts,'dek.snap');
 
  const annotations=ANNOTATIONS.filter(a=>a.programs.includes('snap'));
- chart=lineChart(make('div','chart',root),{
+ const box=make('div','chart',root);
+ chart=lineChart(box,{
   series:[{id:'snap',label:'SNAP households',values:obs.map(o=>({date:o.date,value:o.value})),color:'--blue',width:2.5,endFact:`obs.snap.${f.latest.date}`}],
   points:[
    {date:f.peak.date,value:f.peak.value,fact:'program.snap.peak',position:'above'},
@@ -25,9 +27,11 @@ export function render(root,facts,data){
   annotations,
   yLabel:'households',
   ariaLabel:`Line chart of SNAP households by month. ${factText(facts,'headline.snap')}`,
-  animate:true,
   facts
  });
+ const drawn=chart;
+ drawn.prime();
+ onFirstVisible(box,()=>drawn.play());
 
  numbersTable(root,{
   caption:'SNAP households by month, as published by the NJ Division of Family Development',

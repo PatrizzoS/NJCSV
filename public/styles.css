@@ -73,8 +73,6 @@ p{margin:0 0 16px;max-width:68ch}
 .chart{margin:0 0 8px;min-width:0}
 .line-chart{width:100%;min-width:0}
 .line-chart svg{display:block;max-width:100%;height:auto;overflow:visible;font-family:var(--font)}
-.line-chart .series,.line-chart .series-end{transition:opacity .25s}
-.line-chart .is-dim{opacity:.18}
 .line-chart .ann,.line-chart .point,.line-chart .series-end:not(.is-dim){transition:opacity .35s}
 .line-chart .is-hidden{opacity:0}
 .line-chart .ann-label{cursor:pointer}
