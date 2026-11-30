@@ -48,3 +48,13 @@ test('annotations lie within SNAP range and reference real programs',()=>{
   for(const p of a.programs)assert.ok(ids.has(p),p);
  }
 });
+
+test('formatChange rounds the sign: tiny values show 0.0% with no sign',()=>{
+ for(const v of [0,0.04,-0.04,-0.049,0.0001])assert.equal(formatChange(v),'0.0%');
+ assert.equal(formatChange(0.05),'+0.1%');
+ assert.equal(formatChange(-0.05),'\u22120.1%');
+});
+
+test('changeWords returns n/a for missing or non-finite input',()=>{
+ for(const v of [null,undefined,NaN,Infinity,-Infinity])assert.equal(changeWords(v),'n/a');
+});

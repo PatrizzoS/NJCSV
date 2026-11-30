@@ -12,10 +12,12 @@ export const formatValue=(value,unit)=>unit==='Nominal USD'
 export const formatChange=pct=>{
  if(typeof pct!=='number'||!Number.isFinite(pct))return 'n/a';
  const text=Math.abs(pct).toFixed(1);
+ if(Number(text)===0)return '0.0%';
  return `${pct<0?'−':'+'}${text}%`;
 };
 
 export const changeWords=pct=>{
+ if(typeof pct!=='number'||!Number.isFinite(pct))return 'n/a';
  const whole=Math.round(Math.abs(pct));
  if(whole===0)return 'unchanged';
  return `${pct<0?'down':'up'} ${whole}%`;
