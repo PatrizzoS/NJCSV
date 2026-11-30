@@ -5,7 +5,8 @@ export {setFact} from './set-fact.js';
 // Later tasks append {id, module} entries; each module exports render(root, facts, data) and redraw().
 const sections=[
   {id:'big-picture',module:import('./sections/big-picture.js')},
-  {id:'snap',module:import('./sections/snap.js')}
+  {id:'snap',module:import('./sections/snap.js')},
+  {id:'cash',module:import('./sections/cash.js')}
 ];
 
 const OLD_HASHES={'#trends':'#big-picture','#compare':'#cash','#models':'#forecast'};

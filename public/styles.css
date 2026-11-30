@@ -110,3 +110,23 @@ p{margin:0 0 16px;max-width:68ch}
 }
 .numbers summary::before{content:"\25B8";display:inline-block;width:1em}
 .numbers[open] summary::before{content:"\25BE"}
+
+/* Cash chapter: table-like rows with hairline dividers and a synced crosshair */
+.rows-chart{border-top:1px solid var(--ink);max-width:100%}
+.rows-row{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr) minmax(110px,150px);gap:16px;align-items:center;min-height:64px;padding:8px 0;border-bottom:1px solid var(--hairline)}
+.rows-head{display:flex;flex-direction:column;min-width:0}
+.rows-name{font-weight:600}
+.rows-unit{font-size:14px;color:var(--muted)}
+.rows-plot{min-width:0;touch-action:pan-y;cursor:crosshair}
+.rows-svg{display:block;max-width:100%;overflow:visible}
+.rows-out{display:flex;flex-direction:column;text-align:right;font-variant-numeric:tabular-nums}
+.rows-value{font-weight:600;font-size:20px}
+.rows-meta{font-size:14px;color:var(--muted)}
+.rows-meta span{display:block}
+.rows-live{font-size:14px;color:var(--muted);margin:8px 0 0;min-height:1.5em}
+@media (max-width:600px){
+ .rows-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head out" "plot plot"}
+ .rows-head{grid-area:head}.rows-out{grid-area:out}.rows-plot{grid-area:plot}
+}
+.numbers-label{margin:16px 0 0;font-weight:600}
+.numbers-label+.numbers{margin-top:0}
