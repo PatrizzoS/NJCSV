@@ -1,7 +1,9 @@
 import {setFact} from '../set-fact.js';
 
 // Reusable line chart. Plots the values it is given with straight segments (no smoothing).
-// series: [{id, label, values:[{date:'YYYY-MM', value}], color:'--token'|css colour, width, endFact?}]
+// series: [{id, label, values:[{date:'YYYY-MM', value}], color:'--token'|css colour, width, endFact?, endLabel?:false, dash?:'6 5'}]
+// zero: false lets the y-axis start near the data (short zoomed views such as the forecast); default includes 0.
+// band: {values:[{date, lower, upper}], color} shaded range drawn under the lines (e.g. a forecast error band)
 // annotations: entries from annotations.js (dashed rule + linked label at the date)
 // points: [{date, value, fact, position:'above'|'below'}] extra labelled points; text via setFact
 // Returns {redraw(), highlight(id|null)}.
@@ -39,11 +41,12 @@ export function annotationsInRange(annotations,series){
  return annotations.filter(a=>a.date>=lo&&a.date<=hi);
 }
 
-export function lineChart(container,{series,annotations=[],points=[],yFormat,yLabel='',baseline=0,ariaLabel,animate=false,facts}){
+export function lineChart(container,{series,annotations=[],points=[],band=null,yFormat,yLabel='',baseline=0,zero=true,ariaLabel,animate=false,facts}){
  const d3=window.d3;
  const parse=d3.utcParse('%Y-%m');
  const fmt=yFormat||d3.format(',');
  const data=series.map(s=>({...s,parsed:s.values.map(v=>({date:parse(v.date),value:v.value}))}));
+ const bandParsed=band?band.values.map(v=>({date:parse(v.date),lower:v.lower,upper:v.upper})):[];
  let active=null;
  let pending=animate&&!reducedMotion();
  let running=null;
@@ -74,7 +77,7 @@ export function lineChart(container,{series,annotations=[],points=[],yFormat,yLa
 
   // End labels first so the right margin fits the longest one.
   const ends=el(root,'g',{class:'end-labels'});
-  const endNodes=data.map(s=>{
+  const endNodes=data.filter(s=>s.endLabel!==false).map(s=>{
    const g=el(ends,'g',{'data-series':s.id,class:'series-end'});
    const t=el(g,'text',{fill:ink,'font-size':narrow?13:14,'font-weight':600});
    if(s.endFact)setFact(t,facts,s.endFact);else t.textContent=s.label;
@@ -82,8 +85,9 @@ export function lineChart(container,{series,annotations=[],points=[],yFormat,yLa
   });
   m.right=Math.ceil(Math.max(0,...endNodes.map(n=>n.t.getComputedTextLength())))+16;
 
-  const all=data.flatMap(s=>s.parsed);
-  const y=d3.scaleLinear().domain([Math.min(0,baseline,d3.min(all,d=>d.value)),d3.max(all,d=>d.value)]).nice(narrow?4:5);
+  const all=[...data.flatMap(s=>s.parsed),...bandParsed.flatMap(b=>[{date:b.date,value:b.lower},{date:b.date,value:b.upper}])];
+  const lo=d3.min(all,d=>d.value);
+  const y=d3.scaleLinear().domain([zero?Math.min(0,baseline,lo):lo,d3.max(all,d=>d.value)]).nice(narrow?4:5);
   const ticks=y.ticks(narrow?4:5);
 
   // Recessive grid; tick labels sit in the left margin, sized to the widest one.
@@ -101,7 +105,8 @@ export function lineChart(container,{series,annotations=[],points=[],yFormat,yLa
   });
   if(yLabel){const u=el(grid,'text',{x:-m.left,y:y(ticks.at(-1))-14,fill:muted,'font-size':13});u.textContent=yLabel;}
   const xt=el(grid,'g');
-  const years=x.ticks(d3.utcYear.every(narrow?4:2));
+  const spanYears=(x.domain()[1]-x.domain()[0])/(365.25*864e5);
+  const years=x.ticks(d3.utcYear.every(spanYears<6?1:narrow?4:2));
   for(const d of years){
    el(xt,'line',{x1:x(d),x2:x(d),y1:ih,y2:ih+5,stroke:muted});
    const lab=el(xt,'text',{x:x(d),y:ih+22,fill:muted,'font-size':13,'text-anchor':'middle'});
@@ -136,18 +141,29 @@ export function lineChart(container,{series,annotations=[],points=[],yFormat,yLa
    p.rule.setAttribute('y1',Math.max(...crossed.map(q=>q.bottom))+8);
   }
 
+  // Band under the lines, straight segments between the given bounds.
+  if(bandParsed.length){
+   const area=d3.area().x(d=>x(d.date)).y0(d=>y(d.lower)).y1(d=>y(d.upper)).curve(d3.curveLinear);
+   const bg=el(root,'g',{class:'band','aria-hidden':'true'});
+   root.insertBefore(bg,ends);
+   el(bg,'path',{d:area(bandParsed),fill:colour(band.color||'--blue'),'fill-opacity':0.18,stroke:'none'});
+   reveal.push({x:x(bandParsed[0].date),node:bg});
+  }
+
   // Lines.
   const lines=el(root,'g',{class:'lines','aria-hidden':'true'});
   root.insertBefore(lines,ends);
   const line=d3.line().x(d=>x(d.date)).y(d=>y(d.value)).curve(d3.curveLinear);
   const paths=data.map(s=>{
    const g=el(lines,'g',{'data-series':s.id,class:'series'});
-   const p=el(g,'path',{d:line(s.parsed),fill:'none',stroke:colour(s.color),'stroke-width':s.width||2,'stroke-linejoin':'round','stroke-linecap':'round'});
+   const p=el(g,'path',{d:line(s.parsed),fill:'none',stroke:colour(s.color),'stroke-width':s.width||2,'stroke-linejoin':'round','stroke-linecap':s.dash?'butt':'round','stroke-dasharray':s.dash});
+   // Dashed lines keep their dash pattern: they appear whole when the front reaches them instead of being drawn on.
+   if(s.dash){reveal.push({x:x(s.parsed[0].date),node:g});return null;}
    const pts=s.parsed.map(d=>[x(d.date),y(d.value)]);
    const cum=[0];
    for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
    return {p,pts,cum};
-  });
+  }).filter(Boolean);
 
   // End labels at the last point, nudged apart vertically if they collide.
   const placed=endNodes.map(n=>{const last=n.s.parsed.at(-1);return {...n,x:x(last.date),y:y(last.value)};}).sort((a,b)=>a.y-b.y);

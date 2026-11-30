@@ -297,3 +297,9 @@ test('month.<YYYY-MM> is monthShort; malformed ids throw',()=>{
  assert.throws(()=>factText(facts,'month.2026-13'));
  assert.throws(()=>factText(facts,'month.foo'));
 });
+
+test('forecast backtest summary',()=>{
+ assert.equal(factText(facts,'forecast.snap.backtest'),'Tested from 18 starting points, Jul 2024–Dec 2025: average miss 5,846, against 14,906 for a same-month-last-year guess (61% smaller).');
+ for(const id of ['snap','tanf','ga','tanfEA','gaEA'])assert.doesNotMatch(factText(facts,`forecast.${id}.backtest`),/NaN|undefined|Infinity/);
+ assert.equal(factText(facts,'forecast.bandLabel'),FORECAST_BAND_LABEL);
+});

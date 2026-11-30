@@ -7,7 +7,8 @@ const sections=[
   {id:'big-picture',module:import('./sections/big-picture.js')},
   {id:'snap',module:import('./sections/snap.js')},
   {id:'cash',module:import('./sections/cash.js')},
-  {id:'counties',module:import('./sections/counties.js')}
+  {id:'counties',module:import('./sections/counties.js')},
+  {id:'forecast',module:import('./sections/forecast.js')}
 ];
 
 const OLD_HASHES={'#trends':'#big-picture','#compare':'#cash','#models':'#forecast'};

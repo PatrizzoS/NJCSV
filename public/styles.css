@@ -159,3 +159,21 @@ p{margin:0 0 16px;max-width:68ch}
  .tile{font-size:11px;padding:4px 1px}
  .tile-name{letter-spacing:-0.01em}
 }
+
+/* Forecast chapter: key, typical-miss table, method note */
+.forecast-key{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--muted);margin:4px 0 0}
+.key-item{display:inline-flex;align-items:center;gap:8px}
+.key-swatch{display:inline-block;width:28px;height:14px;flex:none}
+.key-solid{height:0;border-top:2.5px solid var(--ink)}
+.key-dash{height:0;border-top:2.5px dashed var(--blue)}
+.key-band{background:var(--blue);opacity:.25}
+.mae-table{border-collapse:collapse;margin:24px 0 0;font-size:15px;font-variant-numeric:tabular-nums}
+.mae-table caption{text-align:left;font-weight:600;padding:0 0 8px}
+.mae-table th,.mae-table td{padding:8px 16px 8px 0;text-align:left;border-bottom:1px solid var(--hairline)}
+.mae-table thead th{border-bottom:1px solid var(--ink);font-weight:600}
+.mae-table tbody th{font-weight:500}
+.how{margin:16px 0 0;max-width:68ch}
+.how summary{display:inline-flex;align-items:center;min-height:44px;font-weight:600;font-size:15px;cursor:pointer}
+.how summary::before{content:"\25B8";display:inline-block;width:1em}
+.how[open] summary::before{content:"\25BE"}
+.how p{margin:0 0 12px;line-height:1.55}

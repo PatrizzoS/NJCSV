@@ -182,6 +182,11 @@ export function factText(facts,id){
   if(field==='change')return formatChange(r.changePct);
   return bad();
  }
+ if(id==='forecast.bandLabel')return FORECAST_BAND_LABEL;
+ if(a==='forecast'&&p.length===3&&p[2]==='backtest'){
+  const f=facts.forecast(b);
+  return `Tested from ${f.originCount} starting points, ${monthShort(f.firstOrigin)}–${monthShort(f.lastOrigin)}: average miss ${formatValue(f.overallMae)}, against ${formatValue(f.baselineMae)} for a same-month-last-year guess (${Math.round(f.improvementPct)}% smaller).`;
+ }
  if(a==='forecast'&&p.length===4){
   const f=facts.forecast(b);
   if(p[2]==='mae'){
