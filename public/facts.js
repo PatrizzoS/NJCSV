@@ -88,7 +88,7 @@ export function buildFacts({programs,counties,census,censusState,models}){
   return {date,priorDate,unitNoun:COUNTY_NOUNS[id],rows,
    down:falls.length,up:rises.length,compared:moved.length,
    largestFall:pick(falls,(a,b)=>a<b),largestRise:pick(rises,(a,b)=>a>b),
-   total:{value:cur.total,prior:prev.total,changePct:pctChange(cur.total,prev.total),per100:per100(id,cur.total,null)}};
+   total:{value:cur.total,prior:prev.total,changePct:typeof cur.total==='number'&&typeof prev.total==='number'?pctChange(cur.total,prev.total):null,per100:per100(id,cur.total,null)}};
  };
  const model=id=>models.models[id]||unknown(`forecast program: ${id}`);
  const forecast=id=>{
@@ -111,7 +111,14 @@ export function buildFacts({programs,counties,census,censusState,models}){
   return `The model projects ${formatValue(last.value,p.unit)} ${p.noun} in ${monthLabel(last.date)}, ${changeWords(pctChange(last.value,f.latest.value))} from ${monthLabel(f.latest.date)}.`;
  };
  const observation=(id,date)=>programs.programs.find(p=>p.id===id)?.observations.find(o=>o.date===date)?.value??null;
- return {asOf,program,headline,observation,countyDates,county,forecast};
+ const firstOfBoth=[snap.first.date,tanf.first.date].sort()[0];
+ const dek={
+  bigPicture:`Monthly SNAP and WFNJ/TANF counts from the NJ Division of Family Development, ${monthLabel(firstOfBoth)} to ${monthLabel(asOf)}. Each line is indexed to 100 at its first month.`,
+  snap:`In ${monthLabel(snap.latest.date)}, ${formatValue(snap.latest.value,snap.unit)} households received SNAP`+(snap.yoyPct===null
+   ?'. There is no usable count from a year earlier to compare.'
+   :`, ${changeWords(snap.yoyPct)} from ${formatValue(snap.prior.value,snap.unit)} in ${monthLabel(snap.prior.date)}.`)
+ };
+ return {asOf,program,headline,dek,observation,countyDates,county,forecast};
 }
 
 const num=v=>typeof v==='number'?formatValue(v):'n/a';
@@ -127,6 +134,12 @@ export function factText(facts,id){
   if(b==='forecast'&&p.length===3)return facts.headline.forecast(p[2]);
   return bad();
  }
+ if(a==='dek'&&p.length===2&&Object.hasOwn(facts.dek,b))return facts.dek[b];
+ if(a==='index'&&p.length===3){
+  const f=facts.program(b);
+  const v=facts.observation(b,p[2]);
+  return v===null?'n/a':(100*v/f.first.value).toFixed(1);
+ }
  if(a==='obs'&&p.length===3){
   const f=facts.program(b);
   const v=facts.observation(b,p[2]);
@@ -141,6 +154,8 @@ export function factText(facts,id){
    case 'firstDate':return monthShort(f.first.date);
    case 'yoy':return `${formatChange(f.yoyPct)} from a year earlier`;
    case 'peak':return `Peak: ${formatValue(f.peak.value,f.unit)} in ${monthShort(f.peak.date)}`;
+   case 'recentLow':return `Low since ${RECENT_FROM.slice(0,4)}: ${formatValue(f.recentLow.value,f.unit)} in ${monthShort(f.recentLow.date)}`;
+   case 'unitLabel':return f.unit==='Nominal USD'?'nominal dollars':f.unit.toLowerCase();
   }
   return bad();
  }
@@ -157,8 +172,8 @@ export function factText(facts,id){
  if(a==='forecast'&&p.length===4){
   const f=facts.forecast(b);
   if(p[2]==='mae'){
-   const v=f.mae[p[3]];
-   return v===undefined?bad():`usually within ${formatValue(v)}`;
+   if(!Object.hasOwn(f.mae,p[3]))return bad();
+   return `usually within ${formatValue(f.mae[p[3]])}`;
   }
   const pt=f.points.find(x=>x.date===p[2]);
   if(pt&&['value','lower','upper'].includes(p[3]))return formatValue(pt[p[3]]);

@@ -221,3 +221,59 @@ test('truncation: peak, prior, latest and bigPicture recomputed independently',(
  const tail=to.at(-1).value===tpk.value?'WFNJ/TANF is at its highest on record.':`WFNJ/TANF is ${changeWords(100*(to.at(-1).value-tpk.value)/tpk.value)} from its ${monthLabel(tpk.date)} peak.`;
  assert.equal(t.headline.bigPicture,`SNAP is ${changeWords(100*(so.at(-1).value-so[0].value)/so[0].value)} since ${monthLabel(so[0].date)}. ${tail}`);
 });
+
+// ---- Task 5: deks, unit labels, index, point labels and hardening ----
+test('dek.bigPicture is built from asOf and the first dates',()=>{
+ const s=programs.programs.find(p=>p.id==='snap').observations,t=programs.programs.find(p=>p.id==='tanf').observations;
+ const first=[s[0].date,t[0].date].sort()[0];
+ const asOf=programs.programs.filter(p=>p.frequency==='monthly').map(p=>p.observations.at(-1).date).sort().at(-1);
+ assert.equal(factText(facts,'dek.bigPicture'),`Monthly SNAP and WFNJ/TANF counts from the NJ Division of Family Development, ${monthLabel(first)} to ${monthLabel(asOf)}. Each line is indexed to 100 at its first month.`);
+ assert.equal(factText(facts,'dek.bigPicture'),'Monthly SNAP and WFNJ/TANF counts from the NJ Division of Family Development, December 2008 to June 2026. Each line is indexed to 100 at its first month.');
+ const cut=structuredClone(programs);
+ for(const p of cut.programs)if(p.frequency==='monthly')p.observations=p.observations.slice(0,-12);
+ assert.match(factText(buildFacts({...files,programs:cut}),'dek.bigPicture'),/December 2008 to June 2025\./);
+});
+
+test('dek.snap states the latest count and the change from a year earlier',()=>{
+ const o=programs.programs.find(p=>p.id==='snap').observations,l=o.at(-1),pr=o.find(x=>x.date===yearEarlier(l.date));
+ assert.equal(factText(facts,'dek.snap'),`In ${monthLabel(l.date)}, ${l.value.toLocaleString('en-US')} households received SNAP, ${changeWords(pctChange(l.value,pr.value))} from ${pr.value.toLocaleString('en-US')} in ${monthLabel(pr.date)}.`);
+ const d=structuredClone(programs);
+ const so=d.programs.find(p=>p.id==='snap').observations;
+ so.find(x=>x.date===yearEarlier(so.at(-1).date)).value=0;
+ assert.equal(factText(buildFacts({...files,programs:d}),'dek.snap'),`In ${monthLabel(l.date)}, ${l.value.toLocaleString('en-US')} households received SNAP. There is no usable count from a year earlier to compare.`);
+});
+
+test('unit labels; Child Support says nominal dollars',()=>{
+ for(const p of programs.programs)assert.equal(factText(facts,`program.${p.id}.unitLabel`),p.unit==='Nominal USD'?'nominal dollars':p.unit.toLowerCase());
+ assert.equal(factText(facts,'program.childSupport.unitLabel'),'nominal dollars');
+ assert.equal(factText(facts,'program.snap.unitLabel'),'households');
+});
+
+test('index and recentLow ids computed from raw JSON',()=>{
+ for(const id of ['snap','tanf']){
+  const o=programs.programs.find(p=>p.id===id).observations;
+  for(const x of [o[0],o[100],o.at(-1)])assert.equal(factText(facts,`index.${id}.${x.date}`),(100*x.value/o[0].value).toFixed(1));
+  assert.equal(factText(facts,`index.${id}.1900-01`),'n/a');
+  const recent=o.filter(x=>x.date>='2015-01');
+  let lo=recent[0];for(const x of recent)if(x.value<lo.value)lo=x;
+  assert.equal(factText(facts,`program.${id}.recentLow`),`Low since 2015: ${formatValue(lo.value)} in ${monthShort(lo.date)}`);
+ }
+ assert.equal(factText(facts,'index.snap.2008-12'),'100.0');
+ assert.equal(factText(facts,'program.snap.recentLow'),'Low since 2015: 335,017 in Mar 2020');
+});
+
+test('forecast mae ignores inherited keys',()=>{
+ assert.throws(()=>factText(facts,'forecast.snap.mae.toString'));
+ assert.throws(()=>factText(facts,'forecast.snap.mae.constructor'));
+ assert.throws(()=>factText(facts,'forecast.snap.mae.2'));
+});
+
+test('county total change is null when either total is not a number',()=>{
+ for(const which of ['2026-06','2025-06']){
+  const d=structuredClone(counties);
+  d.programs.find(p=>p.id==='snap').snapshots.find(x=>x.date===which).total=null;
+  const c=buildFacts({...files,counties:d}).county('snap','2026-06');
+  assert.equal(c.total.changePct,null,which);
+  assert.equal(factText(buildFacts({...files,counties:d}),'county.snap.2026-06.total.change'),'n/a');
+ }
+});

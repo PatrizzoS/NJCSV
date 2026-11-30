@@ -3,7 +3,10 @@ import {setFact} from './set-fact.js';
 export {setFact} from './set-fact.js';
 
 // Later tasks append {id, module} entries; each module exports render(root, facts, data) and redraw().
-const sections=[];
+const sections=[
+  {id:'big-picture',module:import('./sections/big-picture.js')},
+  {id:'snap',module:import('./sections/snap.js')}
+];
 
 const OLD_HASHES={'#trends':'#big-picture','#compare':'#cash','#models':'#forecast'};
 const $=id=>document.getElementById(id);
@@ -27,7 +30,8 @@ async function loadData(){
 
 function setupTheme(){
   const btn=$('theme-toggle');
-  const sync=()=>{const dark=document.documentElement.dataset.theme==='dark';btn.setAttribute('aria-pressed',String(dark));btn.textContent=dark?'Light':'Dark';btn.setAttribute('aria-label',dark?'Switch to light theme':'Switch to dark theme');};
+  // Constant accessible name; aria-pressed says whether dark mode is on.
+  const sync=()=>btn.setAttribute('aria-pressed',String(document.documentElement.dataset.theme==='dark'));
   btn.addEventListener('click',()=>window.njcsvTheme.toggle());
   window.addEventListener('themechange',sync);
   sync();
@@ -39,23 +43,21 @@ async function init(){
     const data=await loadData();
     const facts=buildFacts(data);
     setFact($('asof'),facts,'asOf');
-    const mods=[];
-    for(const s of sections){
-      const mod=await s.module;
-      mod.render($(s.id),facts,data);
-      mods.push(mod);
-    }
+    const mods=await Promise.all(sections.map(s=>s.module));
+    // Content must be visible while sections render so charts can measure their width and text.
+    $('loading').hidden=true;
+    $('content').hidden=false;
+    sections.forEach((s,i)=>mods[i].render($(s.id),facts,data));
     const redraw=()=>mods.forEach(m=>m.redraw&&m.redraw());
     window.addEventListener('themechange',redraw);
     let timer;
     window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(redraw,150);});
-    $('loading').hidden=true;
-    $('content').hidden=false;
     const t=location.hash&&document.getElementById(location.hash.slice(1));
     if(t)t.scrollIntoView();
   }catch(err){
     console.error(err);
     $('loading').hidden=true;
+    $('content').hidden=true;
     $('error').hidden=false;
   }
 }
