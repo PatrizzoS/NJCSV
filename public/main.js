@@ -1,5 +1,6 @@
 import {buildFacts} from './facts.js';
 import {setFact} from './set-fact.js';
+import {defineTerms,setupDefinitions} from './glossary.js';
 export {setFact} from './set-fact.js';
 
 // Later tasks append {id, module} entries; each module exports render(root, facts, data) and redraw().
@@ -8,7 +9,9 @@ const sections=[
   {id:'snap',module:import('./sections/snap.js')},
   {id:'cash',module:import('./sections/cash.js')},
   {id:'counties',module:import('./sections/counties.js')},
-  {id:'forecast',module:import('./sections/forecast.js')}
+  {id:'forecast',module:import('./sections/forecast.js')},
+  {id:'explore',module:import('./sections/explore.js')},
+  {id:'sources',module:import('./sections/sources.js')}
 ];
 
 const OLD_HASHES={'#trends':'#big-picture','#compare':'#cash','#models':'#forecast'};
@@ -40,6 +43,17 @@ function setupTheme(){
   sync();
 }
 
+// Glossary terms are wrapped on their first use in each section only.
+function glossaryFirstUse(section){
+  defineTerms(section);
+  const seen=new Set();
+  for(const span of section.querySelectorAll('.glossary-term')){
+    if(!seen.has(span.dataset.term)){seen.add(span.dataset.term);continue;}
+    span.replaceWith(document.createTextNode(span.textContent));
+  }
+  section.normalize();
+}
+
 async function init(){
   setupTheme();
   try{
@@ -51,6 +65,8 @@ async function init(){
     $('loading').hidden=true;
     $('content').hidden=false;
     sections.forEach((s,i)=>mods[i].render($(s.id),facts,data));
+    sections.forEach(s=>glossaryFirstUse($(s.id)));
+    setupDefinitions();
     const redraw=()=>mods.forEach(m=>m.redraw&&m.redraw());
     window.addEventListener('themechange',redraw);
     let timer;

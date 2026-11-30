@@ -177,3 +177,26 @@ p{margin:0 0 16px;max-width:68ch}
 .how summary::before{content:"\25B8";display:inline-block;width:1em}
 .how[open] summary::before{content:"\25BE"}
 .how p{margin:0 0 12px;line-height:1.55}
+
+/* Explore and Sources */
+.explore-block,.sources-block{margin:32px 0 0}
+.explore-block h3,.sources-block h3{font-size:22px;font-weight:800;margin:0 0 8px}
+.check{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;font-size:15px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--blue)}
+.check.is-disabled{color:var(--muted);cursor:not-allowed}
+a.pill{display:inline-flex;align-items:center;text-decoration:none}
+.numbers tr.is-total th,.numbers tr.is-total td{font-weight:700;border-bottom:1px solid var(--ink)}
+.prose p,.sources-block p{max-width:68ch;line-height:1.55}
+.sources-sub{font-weight:600;margin:16px 0 4px}
+.source-list{padding-left:18px;margin:0;line-height:1.5;font-size:15px}
+.source-list li{margin:4px 0;overflow-wrap:anywhere}
+.report-years{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px 32px}
+.report-year h4{margin:0 0 4px;font-size:16px;font-weight:800;border-bottom:1px solid var(--ink);padding-bottom:4px}
+.report-list{list-style:none;padding:0;margin:0;font-size:14px}
+.report-list li{min-height:28px;display:flex;align-items:center}
+.report-list a{color:var(--ink)}
+.glossary-term{text-decoration:underline dotted;text-underline-offset:3px;cursor:help}
+.definition{position:fixed;z-index:30;background:var(--paper);color:var(--ink);border:1px solid var(--ink);padding:12px 14px;font-size:14px;line-height:1.45;border-radius:4px;max-width:320px;box-shadow:0 4px 16px rgba(0,0,0,.15)}
+.definition p{margin:4px 0 8px}
+.county-pick{max-width:100%}
+.county-select{min-width:0;max-width:100%;flex:0 1 auto}

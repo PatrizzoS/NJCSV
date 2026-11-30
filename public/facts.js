@@ -128,10 +128,35 @@ export function buildFacts({programs,counties,census,censusState,models}){
    ?'. There is no usable count from a year earlier to compare.'
    :`, ${changeWords(snap.yoyPct)} from ${formatValue(snap.prior.value,snap.unit)} in ${monthLabel(snap.prior.date)}.`)
  };
- return {asOf,program,headline,dek,observation,countyDates,county,countyScaleMax,countyNote,forecast};
+ // Sources chapter: quality notes as published, methods summary, report library grouped by year.
+ const quality={programs:programs.qualityNotes,counties:counties.qualityNotes};
+ const countyName=id=>countyProgram(id).name;
+ const countyUnit=id=>countyProgram(id).unit;
+ const reportDates=programs.sources.map(x=>x.reportDate).sort();
+ const ms=Object.values(models.models);
+ const same=k=>ms.every(m=>m[k]===ms[0][k]);
+ const m0=ms[0];
+ const methods={
+  origin:`Counts come from the NJ Division of Family Development’s Current Program Statistics reports: ${programs.sources.length} reports dated ${monthLabel(reportDates[0])} to ${monthLabel(reportDates.at(-1))}, retrieved ${dayLabel(programs.retrievedAt)}. Statewide series start in ${monthLabel(programs.coverageStart)}. Every value in the tables links to the report page and table it was read from.`,
+  models:(same('trainingWindow')&&same('trainingStart')&&same('trainingEnd')
+   ?`The forecast is a ridge autoregression fitted to each monthly program’s last ${m0.trainingWindow} months (${monthLabel(m0.trainingStart)} to ${monthLabel(m0.trainingEnd)}).`
+   :'The forecast is a ridge autoregression fitted to each monthly program’s recent months.')
+   +(ms.every(m=>m.backtest.originCount===m0.backtest.originCount)
+   ?` It was tested by refitting from ${m0.backtest.originCount} earlier starting points;`
+   :' It was tested by refitting from earlier starting points;')
+   +' its error band and typical misses come from those tests. It is a statistical estimate, not a statement of what must happen.',
+  limits:`Counts are administrative units (households, families or cases), not unique people. County figures are ${counties.frequency.charAt(0).toLowerCase()+counties.frequency.slice(1)} Child Support amounts are nominal dollars, not adjusted for inflation. This is an independent visualization, not an official State of New Jersey website.`
+ };
+ const reportYears=[...new Set(reportDates.map(d=>d.slice(0,4)))].sort().reverse()
+  .map(year=>({year,reports:programs.sources.filter(x=>x.reportDate.startsWith(year)).sort((a,b)=>b.reportDate.localeCompare(a.reportDate))}));
+ const report=id=>programs.sources.find(x=>x.id===id)||unknown(`report: ${id}`);
+ return {asOf,program,headline,dek,observation,countyDates,county,countyScaleMax,countyNote,forecast,quality,countyName,countyUnit,methods,reportYears,report};
 }
 
 const num=v=>typeof v==='number'?formatValue(v):'n/a';
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function dayLabel(iso){const [y,m,d]=iso.split('-').map(Number);return `${MONTHS[m-1]} ${d}, ${y}`;}
+const index=(list,k)=>/^(0|[1-9][0-9]*)$/.test(k)&&Number(k)<list.length?list[Number(k)]:null;
 
 export function factText(facts,id){
  const bad=()=>{throw new Error(`Unknown fact id: ${id}`);};
@@ -171,6 +196,20 @@ export function factText(facts,id){
   return bad();
  }
  if(a==='county'&&p.length===2&&b==='note')return facts.countyNote;
+ if(a==='county'&&p.length===3&&p[2]==='unit')return facts.countyUnit(b);
+ if(a==='quality'&&p.length===3&&b==='programs'){
+  const q=index(facts.quality.programs,p[2]);
+  if(!q)return bad();
+  return typeof q[1]==='number'?`${q[0]}, p. ${q[1]}: ${monthShort(q[2])} — ${q[3]}.`:`${q[0]}: ${q[1]}.`;
+ }
+ if(a==='quality'&&p.length===3&&b==='counties'){
+  const q=index(facts.quality.counties,p[2]);
+  if(!q)return bad();
+  return `${q.source}: ${facts.countyName(q.program)}, ${monthShort(q.date)} — county values sum to ${formatValue(q.countySum)}; the statewide total is ${formatValue(q.statewide)}.`;
+ }
+ if(a==='methods'&&p.length===2&&Object.hasOwn(facts.methods,b))return facts.methods[b];
+ if(a==='reportYear'&&p.length===2){const g=facts.reportYears.find(x=>x.year===b);return g?g.year:bad();}
+ if(a==='report'&&p.length>=2){const r=facts.report(p.slice(1).join('.'));return `${r.id} (${monthLabel(r.reportDate)})`;}
  if(a==='county'&&p.length===3&&p[2]==='scaleMax')return `±${facts.countyScaleMax(b)}%`;
  if(a==='county'&&p.length>=5){
   const c=facts.county(b,p[2]);

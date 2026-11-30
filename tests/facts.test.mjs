@@ -303,3 +303,30 @@ test('forecast backtest summary',()=>{
  for(const id of ['snap','tanf','ga','tanfEA','gaEA'])assert.doesNotMatch(factText(facts,`forecast.${id}.backtest`),/NaN|undefined|Infinity/);
  assert.equal(factText(facts,'forecast.bandLabel'),FORECAST_BAND_LABEL);
 });
+
+test('sources facts: quality notes, methods, report library',()=>{
+ assert.equal(factText(facts,'quality.programs.0'),'cps_mar15.pdf: child missing.');
+ assert.equal(factText(facts,'quality.programs.1'),'cps_dec20.pdf, p. 10: Dec 2019 — GA published total differs from components.');
+ assert.equal(factText(facts,'quality.counties.1'),'cps_dec21.pdf: General Assistance, Dec 2021 — county values sum to 12,758; the statewide total is 13,895.');
+ assert.equal(facts.quality.programs.length,programs.qualityNotes.length);
+ assert.equal(facts.quality.counties.length,counties.qualityNotes.length);
+ assert.throws(()=>factText(facts,'quality.programs.99'));
+ assert.throws(()=>factText(facts,'quality.programs.length'));
+ assert.match(factText(facts,'methods.origin'),/^Counts come from the NJ Division of Family Development’s Current Program Statistics reports: 66 reports dated March 2010 to June 2026, retrieved October 3, 2026\./);
+ assert.equal(factText(facts,'methods.models'),'The forecast is a ridge autoregression fitted to each monthly program’s last 84 months (July 2019 to June 2026). It was tested by refitting from 18 earlier starting points; its error band and typical misses come from those tests. It is a statistical estimate, not a statement of what must happen.');
+ assert.match(factText(facts,'methods.limits'),/not unique people/);
+ for(const id of ['methods.origin','methods.models','methods.limits'])assert.doesNotMatch(factText(facts,id),/NaN|undefined|Infinity/);
+ assert.deepEqual(facts.reportYears.map(g=>g.year),[...new Set(programs.sources.map(s=>s.reportDate.slice(0,4)))].sort().reverse());
+ assert.equal(facts.reportYears.reduce((n,g)=>n+g.reports.length,0),programs.sources.length);
+ assert.equal(factText(facts,'report.CPS_June2026.pdf'),'CPS_June2026.pdf (June 2026)');
+ assert.equal(factText(facts,'county.childSupport.unit'),'Cases with orders');
+ assert.equal(factText(facts,'reportYear.2026'),'2026');
+ assert.throws(()=>factText(facts,'reportYear.1999'));
+ assert.equal(factText(facts,'county.snap.unit'),'Households');
+});
+
+test('methods.models drops figures when programs were trained differently',()=>{
+ const m=structuredClone(models);m.models.ga.trainingWindow=60;
+ const f=buildFacts({...files,models:m});
+ assert.doesNotMatch(factText(f,'methods.models'),/84/);
+});
