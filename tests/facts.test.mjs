@@ -289,3 +289,11 @@ test('dek.bigPictureTable and INDEX_BASE',()=>{
  assert.equal(factText(facts,'dek.bigPictureTable'),'SNAP households and WFNJ/TANF families by month, December 2008 to June 2026, with each line’s index (its first month = 100).');
  assert.throws(()=>factText(facts,'dek.toString'));
 });
+
+// ---- Task 6 fix: month label fact ----
+test('month.<YYYY-MM> is monthShort; malformed ids throw',()=>{
+ assert.equal(factText(facts,'month.2026-05'),'May 2026');
+ assert.equal(factText(facts,'month.2026-05'),monthShort('2026-05'));
+ assert.throws(()=>factText(facts,'month.2026-13'));
+ assert.throws(()=>factText(facts,'month.foo'));
+});

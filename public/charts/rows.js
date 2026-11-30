@@ -1,6 +1,6 @@
 import {setFact} from '../set-fact.js';
 import {factText} from '../facts.js';
-import {monthShort} from '../format.js';
+
 
 // Small-multiple rows with one synced crosshair. Each row plots its own observations on its own y scale;
 // the x scale (months) is shared so the rule lines up across rows.
@@ -78,14 +78,13 @@ export function rowsChart(container,{programs,facts,ariaLabel}){
     r.yoy.hidden=false;
    }else{
     setFact(r.value,facts,`obs.${r.p.id}.${month}`);
-    r.when.textContent=monthShort(month);
-    delete r.when.dataset.fact;
+    setFact(r.when,facts,`month.${month}`);
     r.yoy.hidden=true;
    }
   }
   live.textContent=month===null
    ?'Showing the latest value for each program.'
-   :`${monthShort(month)}. ${rows.map(r=>`${r.p.name}: ${factText(facts,`obs.${r.p.id}.${month}`)}`).join('. ')}.`;
+   :`${factText(facts,`month.${month}`)}. ${rows.map(r=>`${r.p.name}: ${factText(facts,`obs.${r.p.id}.${month}`)}`).join('. ')}.`;
  }
 
  function paintRules(){

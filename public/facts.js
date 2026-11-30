@@ -137,6 +137,7 @@ export function factText(facts,id){
   if(b==='forecast'&&p.length===3)return facts.headline.forecast(p[2]);
   return bad();
  }
+ if(a==='month'&&p.length===2&&/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(b))return monthShort(b);
  if(a==='dek'&&p.length===2&&Object.hasOwn(facts.dek,b))return facts.dek[b];
  if(a==='index'&&p.length===3){
   const f=facts.program(b);

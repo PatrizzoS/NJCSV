@@ -130,3 +130,5 @@ p{margin:0 0 16px;max-width:68ch}
 }
 .numbers-label{margin:16px 0 0;font-weight:600}
 .numbers-label+.numbers{margin-top:0}
+
+[hidden]{display:none !important}
