@@ -277,3 +277,15 @@ test('county total change is null when either total is not a number',()=>{
   assert.equal(factText(buildFacts({...files,counties:d}),'county.snap.2026-06.total.change'),'n/a');
  }
 });
+
+// ---- Task 5 fix: index table caption and index base come from facts ----
+import {INDEX_BASE} from '../public/facts.js';
+test('dek.bigPictureTable and INDEX_BASE',()=>{
+ assert.equal(INDEX_BASE,100);
+ for(const id of ['snap','tanf'])assert.equal(facts.program(id).indexed[0].value,INDEX_BASE);
+ const s=programs.programs.find(p=>p.id==='snap').observations,t=programs.programs.find(p=>p.id==='tanf').observations;
+ const first=[s[0].date,t[0].date].sort()[0];
+ assert.equal(factText(facts,'dek.bigPictureTable'),`SNAP households and WFNJ/TANF families by month, ${monthLabel(first)} to ${monthLabel(facts.asOf)}, with each line’s index (its first month = ${INDEX_BASE}).`);
+ assert.equal(factText(facts,'dek.bigPictureTable'),'SNAP households and WFNJ/TANF families by month, December 2008 to June 2026, with each line’s index (its first month = 100).');
+ assert.throws(()=>factText(facts,'dek.toString'));
+});

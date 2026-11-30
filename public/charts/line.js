@@ -31,6 +31,14 @@ function lengthAt(pts,cum,x){
  return cum.at(-1);
 }
 
+// Annotations whose date lies inside the plotted series' date range; others are skipped, never drawn off-plot.
+export function annotationsInRange(annotations,series){
+ const dates=series.flatMap(s=>s.values.map(v=>v.date)).sort();
+ if(!dates.length)return [];
+ const lo=dates[0],hi=dates.at(-1);
+ return annotations.filter(a=>a.date>=lo&&a.date<=hi);
+}
+
 export function lineChart(container,{series,annotations=[],points=[],yFormat,yLabel='',baseline=0,ariaLabel,animate=false,facts}){
  const d3=window.d3;
  const parse=d3.utcParse('%Y-%m');
@@ -59,7 +67,7 @@ export function lineChart(container,{series,annotations=[],points=[],yFormat,yLa
   const H=narrow?Math.max(280,Math.round(W*0.9)):Math.min(460,Math.round(W*0.42));
   const ink=token('--ink'),muted=token('--muted'),hair=token('--hairline'),paper=token('--paper');
   const ROW=36;
-  const m={top:annotations.length?ROW*2+(yLabel?30:16):(yLabel?36:24),right:16,bottom:32,left:0};
+  const m={top:annotationsInRange(annotations,series).length?ROW*2+(yLabel?30:16):(yLabel?36:24),right:16,bottom:32,left:0};
 
   const svg=el(fig,'svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`,role:'group','aria-label':ariaLabel,class:'line-chart-svg'});
   const root=el(svg,'g');
@@ -105,7 +113,7 @@ export function lineChart(container,{series,annotations=[],points=[],yFormat,yLa
   const ann=el(root,'g',{class:'annotations'});
   root.insertBefore(ann,ends);
   // Labels alternate between two rows; each rule starts below the lowest label it would cross.
-  const placedAnn=annotations.map((a,i)=>{
+  const placedAnn=annotationsInRange(annotations,series).map((a,i)=>{
    const ax=x(parse(a.date));
    const ly=-m.top+14+(i%2)*ROW;
    const g=el(ann,'g',{class:'ann'});

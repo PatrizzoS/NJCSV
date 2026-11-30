@@ -1,5 +1,7 @@
 import {monthLabel,monthShort,yearEarlier,formatValue,formatChange,changeWords,pctChange} from './format.js';
 
+// Chapter 1 index: each series' first observation equals INDEX_BASE.
+export const INDEX_BASE=100;
 export const FORECAST_BAND_LABEL='Shaded: the middle 80% of past forecast errors';
 const COUNTY_NOUNS={snap:'households',tanf:'families',ga:'cases',tanfEA:'families',gaEA:'cases',childSupport:'cases with orders'};
 const PER100=new Set(['snap','tanf','ga']);
@@ -26,7 +28,7 @@ function programFacts(p){
   yoyPct:prior?pctChange(latest.value,prior.value):null,
   fromPeakPct:pctChange(latest.value,peak.value),
   fromFirstPct:pctChange(latest.value,first.value),
-  indexed:obs.map(o=>({date:o.date,value:100*o.value/first.value}))
+  indexed:obs.map(o=>({date:o.date,value:INDEX_BASE*o.value/first.value}))
  };
 }
 
@@ -113,7 +115,8 @@ export function buildFacts({programs,counties,census,censusState,models}){
  const observation=(id,date)=>programs.programs.find(p=>p.id===id)?.observations.find(o=>o.date===date)?.value??null;
  const firstOfBoth=[snap.first.date,tanf.first.date].sort()[0];
  const dek={
-  bigPicture:`Monthly SNAP and WFNJ/TANF counts from the NJ Division of Family Development, ${monthLabel(firstOfBoth)} to ${monthLabel(asOf)}. Each line is indexed to 100 at its first month.`,
+  bigPicture:`Monthly SNAP and WFNJ/TANF counts from the NJ Division of Family Development, ${monthLabel(firstOfBoth)} to ${monthLabel(asOf)}. Each line is indexed to ${INDEX_BASE} at its first month.`,
+  bigPictureTable:`SNAP households and WFNJ/TANF families by month, ${monthLabel(firstOfBoth)} to ${monthLabel(asOf)}, with each line’s index (its first month = ${INDEX_BASE}).`,
   snap:`In ${monthLabel(snap.latest.date)}, ${formatValue(snap.latest.value,snap.unit)} households received SNAP`+(snap.yoyPct===null
    ?'. There is no usable count from a year earlier to compare.'
    :`, ${changeWords(snap.yoyPct)} from ${formatValue(snap.prior.value,snap.unit)} in ${monthLabel(snap.prior.date)}.`)
@@ -138,7 +141,7 @@ export function factText(facts,id){
  if(a==='index'&&p.length===3){
   const f=facts.program(b);
   const v=facts.observation(b,p[2]);
-  return v===null?'n/a':(100*v/f.first.value).toFixed(1);
+  return v===null?'n/a':(INDEX_BASE*v/f.first.value).toFixed(1);
  }
  if(a==='obs'&&p.length===3){
   const f=facts.program(b);

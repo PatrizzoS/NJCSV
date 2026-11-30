@@ -1,5 +1,5 @@
 import {setFact} from '../set-fact.js';
-import {factText} from '../facts.js';
+import {factText,INDEX_BASE} from '../facts.js';
 import {lineChart} from '../charts/line.js';
 import {numbersTable,sourceCell} from '../numbers.js';
 import {ANNOTATIONS} from '../annotations.js';
@@ -59,9 +59,9 @@ export function render(root,facts,data){
  chart=lineChart(make('div','chart',root),{
   series:LINES.map(l=>({...l,values:facts.program(l.id).indexed})),
   annotations,
-  baseline:100,
+  baseline:INDEX_BASE,
   yFormat:d=>String(d),
-  ariaLabel:`Line chart of SNAP and WFNJ/TANF, each indexed to 100 at its first month. ${factText(facts,'headline.bigPicture')}`,
+  ariaLabel:`Line chart of SNAP and WFNJ/TANF. ${factText(facts,'dek.bigPicture')} ${factText(facts,'headline.bigPicture')}`,
   animate:true,
   facts
  });
@@ -74,7 +74,7 @@ export function render(root,facts,data){
  const snapBy=new Map(snap.observations.map(o=>[o.date,o]));
  const src=o=>o?sourceCell(sources,o):'';
  numbersTable(root,{
-  caption:'SNAP households and WFNJ/TANF families by month, with each line’s index (first month = 100)',
+  caption:{fact:'dek.bigPictureTable'},
   columns:['Month','SNAP households','SNAP index','SNAP source','WFNJ/TANF families','WFNJ/TANF index','WFNJ/TANF source'],
   rows:dates.map(d=>[d,{fact:`obs.snap.${d}`},{fact:`index.snap.${d}`},src(snapBy.get(d)),{fact:`obs.tanf.${d}`},{fact:`index.tanf.${d}`},src(tanfBy.get(d))]),
   notes:annotations,
