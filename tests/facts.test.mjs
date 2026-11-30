@@ -85,3 +85,139 @@ test('peak ties go to the earliest date; zero prior gives null yoy',()=>{
  assert.notEqual(f.peak.date,obs.at(-1).date);
  assert.equal(f.yoyPct,null);
 });
+
+// ---- Task 3: county, forecast and factText ----
+import {factText,FORECAST_BAND_LABEL} from '../public/facts.js';
+import {formatValue,monthShort,monthLabel,changeWords} from '../public/format.js';
+const cprog=id=>counties.programs.find(p=>p.id===id);
+const csnap=(id,date)=>cprog(id).snapshots.find(s=>s.date===date);
+const hh=name=>name==='total'?censusState.households:census.counties.find(c=>c.county===name).households;
+
+test('county aggregates',()=>{
+ const s=facts.county('snap','2026-06');
+ assert.equal(s.down,21);assert.equal(s.up,0);assert.equal(s.compared,21);
+ assert.equal(s.largestFall.county,'Essex');
+ assert.equal(formatChange(s.largestFall.changePct),'−11.7%');
+ assert.equal(s.unitNoun,'households');
+ assert.equal(facts.headline.counties('snap','2026-06'),'21 of 21 counties had fewer households than a year earlier, and 0 had more. The largest drop was in Essex (−11.7%).');
+ const g=facts.county('ga','2026-06');
+ assert.equal(g.down,13);assert.equal(g.up,8);
+ assert.equal(facts.county('childSupport','2026-06').unitNoun,'cases with orders');
+});
+
+test('county values and per100 computed from raw JSON',()=>{
+ const snap=csnap('snap','2026-06'),prev=csnap('snap','2025-06');
+ const c=facts.county('snap','2026-06');
+ assert.equal(c.priorDate,'2025-06');
+ for(const r of c.rows){
+  const v=snap.values.find(x=>x.county===r.county).value,p=prev.values.find(x=>x.county===r.county).value;
+  assert.equal(r.value,v);assert.equal(r.prior,p);
+  assert.equal(r.changePct,p>0?100*(v-p)/p:null);
+  assert.equal(r.per100,100*v/hh(r.county));
+  assert.equal(factText(facts,`county.snap.2026-06.${r.county}.value`),v.toLocaleString('en-US'));
+  assert.equal(factText(facts,`county.snap.2026-06.${r.county}.per100`),(100*v/hh(r.county)).toFixed(1));
+ }
+ assert.equal(c.total.value,snap.total);
+ assert.equal(c.total.per100,100*snap.total/censusState.households);
+ assert.equal(factText(facts,'county.snap.2026-06.total.value'),snap.total.toLocaleString('en-US'));
+ assert.equal(factText(facts,'county.snap.2026-06.total.per100'),(100*snap.total/censusState.households).toFixed(1));
+ assert.equal(factText(facts,'county.snap.2026-06.total.change'),formatChange(pctChange(snap.total,prev.total)));
+ assert.equal(factText(facts,'county.snap.2026-06.Cape May.value'),snap.values.find(x=>x.county==='Cape May').value.toLocaleString('en-US'));
+ assert.equal(facts.county('tanfEA','2026-06').rows[0].per100,null);
+ assert.equal(factText(facts,'county.tanfEA.2026-06.Atlantic.per100'),'n/a');
+ const cs=facts.county('childSupport','2026-06').rows[0];
+ assert.equal(factText(facts,`county.childSupport.2026-06.${cs.county}.value`),cs.value.toLocaleString('en-US'));
+ assert.ok(!factText(facts,`county.childSupport.2026-06.${cs.county}.value`).includes('$'));
+});
+
+test('county null value gives n/a',()=>{
+ const d=structuredClone(counties);
+ const s=d.programs.find(p=>p.id==='snap').snapshots.find(x=>x.date==='2026-06');
+ s.values[0].value=null;
+ const f=buildFacts({...files,counties:d});
+ assert.equal(f.county('snap','2026-06').rows[0].changePct,null);
+ assert.equal(factText(f,`county.snap.2026-06.${s.values[0].county}.value`),'n/a');
+ assert.equal(factText(f,`county.snap.2026-06.${s.values[0].county}.per100`),'n/a');
+});
+
+test('county zero prior is n/a',()=>{
+ const r=facts.county('ga','2022-12').rows.find(x=>x.county==='Atlantic');
+ assert.equal(r.changePct,null);
+ assert.equal(factText(facts,'county.ga.2022-12.Atlantic.change'),'n/a');
+});
+
+test('countyDates',()=>{
+ const d=facts.countyDates('snap');
+ assert.equal(d[0],'2011-03');assert.equal(d.at(-1),'2026-06');
+ const all=cprog('snap').snapshots.map(s=>s.date);
+ assert.deepEqual(d,all.filter(x=>all.includes(yearEarlier(x))));
+});
+
+test('headline.counties with no movement is one sentence',()=>{
+ const d=structuredClone(counties);
+ const p=d.programs.find(x=>x.id==='snap');
+ const a=p.snapshots.find(x=>x.date==='2026-06'),b=p.snapshots.find(x=>x.date==='2025-06');
+ a.values=b.values.map(v=>({...v}));
+ const f=buildFacts({...files,counties:d});
+ assert.equal(f.headline.counties('snap','2026-06'),'0 of 21 counties had fewer households than a year earlier, and 0 had more.');
+});
+
+test('forecast facts',()=>{
+ const f=facts.forecast('snap'),m=models.models.snap;
+ assert.deepEqual(f.points.at(-1),{date:'2026-12',value:397955,lower:387031,upper:409772});
+ assert.deepEqual(f.mae,{1:3577,3:5159,6:7967});
+ assert.deepEqual(f.points,m.forecast);
+ assert.equal(f.overallMae,m.backtest.mae);assert.equal(f.baselineMae,m.backtest.baselineMae);
+ assert.equal(f.improvementPct,m.backtest.improvementPct);assert.equal(f.originCount,m.backtest.originCount);
+ assert.equal(f.firstOrigin,m.backtest.firstOrigin);assert.equal(f.lastOrigin,m.backtest.lastOrigin);
+ assert.equal(facts.headline.forecast('snap'),'The model projects 397,955 households in December 2026, down 1% from June 2026.');
+ assert.equal(FORECAST_BAND_LABEL,'Shaded: the middle 80% of past forecast errors');
+ for(const k of ['value','lower','upper'])assert.equal(factText(facts,`forecast.snap.2026-12.${k}`),m.forecast.at(-1)[k].toLocaleString('en-US'));
+ assert.equal(factText(facts,'forecast.snap.mae.3'),'usually within 5,159');
+ assert.equal(factText(facts,'headline.forecast.snap'),facts.headline.forecast('snap'));
+});
+
+test('factText ids',()=>{
+ assert.equal(factText(facts,'program.snap.yoy'),'−7.5% from a year earlier');
+ assert.equal(factText(facts,'asOf'),monthLabel(facts.asOf));
+ for(const k of ['bigPicture','snap','cash'])assert.equal(factText(facts,`headline.${k}`),facts.headline[k]);
+ assert.equal(factText(facts,'headline.counties.snap.2026-06'),facts.headline.counties('snap','2026-06'));
+ for(const p of programs.programs){
+  const o=p.observations,l=o.at(-1),pk=o.reduce((b,x)=>x.value>b.value?x:b);
+  assert.equal(factText(facts,`program.${p.id}.latest`),formatValue(l.value,p.unit));
+  assert.equal(factText(facts,`program.${p.id}.latestDate`),monthShort(l.date));
+  assert.equal(factText(facts,`program.${p.id}.peak`),`Peak: ${formatValue(pk.value,p.unit)} in ${monthShort(pk.date)}`);
+  assert.equal(factText(facts,`program.${p.id}.first`),formatValue(o[0].value,p.unit));
+  assert.equal(factText(facts,`program.${p.id}.firstDate`),monthShort(o[0].date));
+  assert.equal(factText(facts,`obs.${p.id}.${l.date}`),formatValue(l.value,p.unit));
+  assert.equal(factText(facts,`obs.${p.id}.1900-01`),'n/a');
+ }
+ assert.throws(()=>factText(facts,'nope'));
+ assert.throws(()=>factText(facts,'program.snap.bogus'));
+});
+
+test('yoy null reads n/a from a year earlier',()=>{
+ const d=structuredClone(programs);
+ const obs=d.programs.find(p=>p.id==='ga').observations;
+ obs.find(o=>o.date===yearEarlier(obs.at(-1).date)).value=0;
+ assert.equal(factText(buildFacts({...files,programs:d}),'program.ga.yoy'),'n/a from a year earlier');
+});
+
+test('truncation: peak, prior, latest and bigPicture recomputed independently',()=>{
+ const cut=structuredClone(programs);
+ for(const p of cut.programs)if(p.frequency==='monthly')p.observations=p.observations.slice(0,-12);
+ const t=buildFacts({...files,programs:cut});
+ for(const p of cut.programs){
+  const o=p.observations,l=o.at(-1);
+  let pk=o[0];for(const x of o)if(x.value>pk.value)pk=x;
+  const f=t.program(p.id);
+  assert.deepEqual(f.latest,{date:l.date,value:l.value},p.id);
+  assert.deepEqual(f.peak,{date:pk.date,value:pk.value},p.id);
+  const pr=o.find(x=>x.date===yearEarlier(l.date));
+  assert.deepEqual(f.prior,pr?{date:pr.date,value:pr.value}:null,p.id);
+ }
+ const so=cut.programs.find(p=>p.id==='snap').observations,to=cut.programs.find(p=>p.id==='tanf').observations;
+ const tpk=to.reduce((b,x)=>x.value>b.value?x:b);
+ const tail=to.at(-1).value===tpk.value?'WFNJ/TANF is at its highest on record.':`WFNJ/TANF is ${changeWords(100*(to.at(-1).value-tpk.value)/tpk.value)} from its ${monthLabel(tpk.date)} peak.`;
+ assert.equal(t.headline.bigPicture,`SNAP is ${changeWords(100*(so.at(-1).value-so[0].value)/so[0].value)} since ${monthLabel(so[0].date)}. ${tail}`);
+});

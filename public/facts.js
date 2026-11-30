@@ -1,4 +1,9 @@
-import {monthLabel,yearEarlier,formatValue,changeWords,pctChange} from './format.js';
+import {monthLabel,monthShort,yearEarlier,formatValue,formatChange,changeWords,pctChange} from './format.js';
+
+export const FORECAST_BAND_LABEL='Shaded: the middle 80% of past forecast errors';
+const COUNTY_NOUNS={snap:'households',tanf:'families',ga:'cases',tanfEA:'families',gaEA:'cases',childSupport:'cases with orders'};
+const PER100=new Set(['snap','tanf','ga']);
+const unknown=what=>{throw new Error(`Unknown ${what}`);};
 
 const NOUNS={snap:'households',tanf:'families',ga:'cases',tanfEA:'families',gaEA:'cases',childSupport:'dollars'};
 const CASH=['tanf','ga','tanfEA','gaEA'];
@@ -25,8 +30,7 @@ function programFacts(p){
  };
 }
 
-// counties, census, censusState and models are accepted now; county and forecast facts arrive in Task 3.
-export function buildFacts({programs}){
+export function buildFacts({programs,counties,census,censusState,models}){
  const byId=new Map(programs.programs.map(p=>[p.id,programFacts(p)]));
  const program=id=>{
   const f=byId.get(id);
@@ -54,5 +58,111 @@ export function buildFacts({programs}){
    ?`Every cash and emergency program is at least ${k}% below its peak.`
    :`${below} of 4 cash and emergency programs are below their peaks.`
  };
- return {asOf,program,headline};
+
+ const countyProgram=id=>counties.programs.find(p=>p.id===id)||unknown(`county program: ${id}`);
+ const snapshot=(id,date)=>countyProgram(id).snapshots.find(s=>s.date===date);
+ const countyDates=id=>{
+  const dates=new Set(countyProgram(id).snapshots.map(s=>s.date));
+  return [...dates].filter(d=>dates.has(yearEarlier(d))).sort();
+ };
+ const householdsOf=name=>name===null?censusState.households:census.counties.find(c=>c.county===name)?.households;
+ const per100=(id,value,name)=>{
+  const h=householdsOf(name);
+  return PER100.has(id)&&typeof value==='number'&&h>0?100*value/h:null;
+ };
+ const county=(id,date)=>{
+  const cur=snapshot(id,date)||unknown(`county snapshot: ${id} ${date}`);
+  const priorDate=yearEarlier(date);
+  const prev=snapshot(id,priorDate)||unknown(`county snapshot: ${id} ${priorDate}`);
+  const rows=cur.values.map(({county:name,value})=>{
+   const pv=prev.values.find(v=>v.county===name);
+   const prior=pv&&typeof pv.value==='number'?pv.value:null;
+   const hasValue=typeof value==='number';
+   return {county:name,value:hasValue?value:null,prior,
+    changePct:hasValue&&prior>0?pctChange(value,prior):null,
+    per100:per100(id,hasValue?value:null,name)};
+  });
+  const moved=rows.filter(r=>r.changePct!==null);
+  const falls=moved.filter(r=>r.changePct<0),rises=moved.filter(r=>r.changePct>0);
+  const pick=(list,better)=>list.reduce((b,r)=>b===null||better(r.changePct,b.changePct)?r:b,null);
+  return {date,priorDate,unitNoun:COUNTY_NOUNS[id],rows,
+   down:falls.length,up:rises.length,compared:moved.length,
+   largestFall:pick(falls,(a,b)=>a<b),largestRise:pick(rises,(a,b)=>a>b),
+   total:{value:cur.total,prior:prev.total,changePct:pctChange(cur.total,prev.total),per100:per100(id,cur.total,null)}};
+ };
+ const model=id=>models.models[id]||unknown(`forecast program: ${id}`);
+ const forecast=id=>{
+  const m=model(id),b=m.backtest;
+  const mae={};
+  for(const h of [1,3,6])mae[h]=b.metrics.find(x=>x.horizon===h).mae;
+  return {latest:program(id).latest,points:m.forecast.map(({date,value,lower,upper})=>({date,value,lower,upper})),mae,
+   overallMae:b.mae,baselineMae:b.baselineMae,improvementPct:b.improvementPct,
+   originCount:b.originCount,firstOrigin:b.firstOrigin,lastOrigin:b.lastOrigin};
+ };
+ headline.counties=(id,date)=>{
+  const c=county(id,date);
+  const first=`${c.down} of ${c.compared} counties had fewer ${c.unitNoun} than a year earlier, and ${c.up} had more.`;
+  if(c.down>0)return `${first} The largest drop was in ${c.largestFall.county} (${formatChange(c.largestFall.changePct)}).`;
+  if(c.up>0)return `${first} The largest rise was in ${c.largestRise.county} (${formatChange(c.largestRise.changePct)}).`;
+  return first;
+ };
+ headline.forecast=id=>{
+  const f=forecast(id),last=f.points.at(-1),p=program(id);
+  return `The model projects ${formatValue(last.value,p.unit)} ${p.noun} in ${monthLabel(last.date)}, ${changeWords(pctChange(last.value,f.latest.value))} from ${monthLabel(f.latest.date)}.`;
+ };
+ const observation=(id,date)=>programs.programs.find(p=>p.id===id)?.observations.find(o=>o.date===date)?.value??null;
+ return {asOf,program,headline,observation,countyDates,county,forecast};
+}
+
+const num=v=>typeof v==='number'?formatValue(v):'n/a';
+
+export function factText(facts,id){
+ const bad=()=>{throw new Error(`Unknown fact id: ${id}`);};
+ const p=id.split('.');
+ const [a,b]=p;
+ if(id==='asOf')return monthLabel(facts.asOf);
+ if(a==='headline'){
+  if(p.length===2&&['bigPicture','snap','cash'].includes(b))return facts.headline[b];
+  if(b==='counties'&&p.length===4)return facts.headline.counties(p[2],p[3]);
+  if(b==='forecast'&&p.length===3)return facts.headline.forecast(p[2]);
+  return bad();
+ }
+ if(a==='obs'&&p.length===3){
+  const f=facts.program(b);
+  const v=facts.observation(b,p[2]);
+  return v===null?'n/a':formatValue(v,f.unit);
+ }
+ if(a==='program'&&p.length===3){
+  const f=facts.program(b);
+  switch(p[2]){
+   case 'latest':return formatValue(f.latest.value,f.unit);
+   case 'latestDate':return monthShort(f.latest.date);
+   case 'first':return formatValue(f.first.value,f.unit);
+   case 'firstDate':return monthShort(f.first.date);
+   case 'yoy':return `${formatChange(f.yoyPct)} from a year earlier`;
+   case 'peak':return `Peak: ${formatValue(f.peak.value,f.unit)} in ${monthShort(f.peak.date)}`;
+  }
+  return bad();
+ }
+ if(a==='county'&&p.length>=5){
+  const c=facts.county(b,p[2]);
+  const name=p.slice(3,-1).join('.'),field=p.at(-1);
+  const r=name==='total'?c.total:c.rows.find(x=>x.county===name);
+  if(!r)return bad();
+  if(field==='value')return num(r.value);
+  if(field==='per100')return typeof r.per100==='number'?r.per100.toFixed(1):'n/a';
+  if(field==='change')return formatChange(r.changePct);
+  return bad();
+ }
+ if(a==='forecast'&&p.length===4){
+  const f=facts.forecast(b);
+  if(p[2]==='mae'){
+   const v=f.mae[p[3]];
+   return v===undefined?bad():`usually within ${formatValue(v)}`;
+  }
+  const pt=f.points.find(x=>x.date===p[2]);
+  if(pt&&['value','lower','upper'].includes(p[3]))return formatValue(pt[p[3]]);
+  return bad();
+ }
+ return bad();
 }
